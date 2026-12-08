@@ -1,9 +1,10 @@
 import { v } from 'convex/values'
-import { mutation, query } from './_generated/server'
+import { mutation } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx } from './_generated/server'
 import { unitValidator } from './schema'
-import { assertHousehold, getHouseholdId, requireHousehold } from './lib/auth'
+import { assertHousehold, requireHousehold } from './lib/auth'
+import { householdMutation, householdQuery } from './lib/functions'
 import { validateDate } from './lib/validation'
 import {
   consolidate,
@@ -17,13 +18,13 @@ import { fileItem } from './shops'
 import { formatShortDate } from './lib/dates'
 import { defined } from './lib/optional'
 
-export const list = query({
+export const { public: list, forUser: listForUser } = householdQuery({
   args: {},
-  handler: async (ctx) => {
-    const householdId = await getHouseholdId(ctx)
-    if (!householdId) {
+  handler: async (ctx, caller) => {
+    if (!caller) {
       return []
     }
+    const { householdId } = caller
 
     const lists = await ctx.db
       .query('shoppingLists')
@@ -57,13 +58,13 @@ export const list = query({
   },
 })
 
-export const get = query({
+export const { public: get, forUser: getForUser } = householdQuery({
   args: { id: v.id('shoppingLists') },
-  handler: async (ctx, args) => {
-    const householdId = await getHouseholdId(ctx)
-    if (!householdId) {
+  handler: async (ctx, caller, args) => {
+    if (!caller) {
       return null
     }
+    const { householdId } = caller
     const shoppingList = await ctx.db.get(args.id)
     if (!shoppingList || shoppingList.householdId !== householdId) {
       return null
@@ -235,11 +236,9 @@ async function insertConsolidated(
  * way in builds the list out of recipes, which is no help when the shop is
  * dish soap and nappies.
  */
-export const create = mutation({
+export const { public: create, forUser: createForUser } = householdMutation({
   args: { name: v.optional(v.string()), storeId: v.optional(v.id('stores')) },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
-
+  handler: async (ctx, { householdId }, args) => {
     const store = args.storeId ? await ctx.db.get(args.storeId) : null
     if (args.storeId) {
       assertHousehold(store, householdId)
@@ -259,49 +258,50 @@ export const create = mutation({
   },
 })
 
-export const generateFromPlan = mutation({
-  args: {
-    start: v.string(),
-    end: v.string(),
-    name: v.optional(v.string()),
-  },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
-    const start = validateDate(args.start)
-    const end = validateDate(args.end)
+export const { public: generateFromPlan, forUser: generateFromPlanForUser } =
+  householdMutation({
+    args: {
+      start: v.string(),
+      end: v.string(),
+      name: v.optional(v.string()),
+    },
+    handler: async (ctx, { householdId }, args) => {
+      const start = validateDate(args.start)
+      const end = validateDate(args.end)
 
-    const meals = await ctx.db
-      .query('plannedMeals')
-      .withIndex('by_household_and_date', (q) =>
-        q.eq('householdId', householdId).gte('date', start).lte('date', end),
-      )
-      .collect()
+      const meals = await ctx.db
+        .query('plannedMeals')
+        .withIndex('by_household_and_date', (q) =>
+          q.eq('householdId', householdId).gte('date', start).lte('date', end),
+        )
+        .collect()
 
-    const inputs: ConsolidationInput[] = []
-    for (const meal of meals) {
-      const recipe = await ctx.db.get(meal.recipeId)
-      if (!recipe || recipe.householdId !== householdId) {
-        continue
+      const inputs: ConsolidationInput[] = []
+      for (const meal of meals) {
+        const recipe = await ctx.db.get(meal.recipeId)
+        if (!recipe || recipe.householdId !== householdId) {
+          continue
+        }
+        inputs.push(...ingredientInputs(recipe, meal.servings))
       }
-      inputs.push(...ingredientInputs(recipe, meal.servings))
-    }
 
-    // Uniquifying is left to `insertConsolidated`, which knows how many
-    // lists this is about to become and what each one ends up called.
-    const name = args.name?.trim() || `Week of ${formatShortDate(start)}`
+      // Uniquifying is left to `insertConsolidated`, which knows how many
+      // lists this is about to become and what each one ends up called.
+      const name = args.name?.trim() || `Week of ${formatShortDate(start)}`
 
-    return await insertConsolidated(ctx, householdId, name, inputs)
-  },
-})
+      return await insertConsolidated(ctx, householdId, name, inputs)
+    },
+  })
 
-export const generateFromRecipes = mutation({
+export const {
+  public: generateFromRecipes,
+  forUser: generateFromRecipesForUser,
+} = householdMutation({
   args: {
     recipeIds: v.array(v.id('recipes')),
     name: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
-
+  handler: async (ctx, { householdId }, args) => {
     const inputs: ConsolidationInput[] = []
     for (const recipeId of args.recipeIds) {
       const recipe = await ctx.db.get(recipeId)
@@ -315,10 +315,9 @@ export const generateFromRecipes = mutation({
   },
 })
 
-export const rename = mutation({
+export const { public: rename, forUser: renameForUser } = householdMutation({
   args: { id: v.id('shoppingLists'), name: v.string() },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
+  handler: async (ctx, { householdId }, args) => {
     assertHousehold(await ctx.db.get(args.id), householdId)
     const name = args.name.trim()
     if (name) {
@@ -327,10 +326,9 @@ export const rename = mutation({
   },
 })
 
-export const remove = mutation({
+export const { public: remove, forUser: removeForUser } = householdMutation({
   args: { id: v.id('shoppingLists') },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
+  handler: async (ctx, { householdId }, args) => {
     assertHousehold(await ctx.db.get(args.id), householdId)
 
     const items = await ctx.db
@@ -391,28 +389,27 @@ export const restoreItems = mutation({
   },
 })
 
-export const toggleItem = mutation({
-  args: { id: v.id('shoppingListItems'), checked: v.boolean() },
-  handler: async (ctx, args) => {
-    const { userId, householdId } = await requireHousehold(ctx)
-    assertHousehold(await ctx.db.get(args.id), householdId)
-    await ctx.db.patch(args.id, {
-      checked: args.checked,
-      // Unticking drops the name with it: nobody has it now.
-      ...(args.checked ? { checkedBy: userId } : { checkedBy: undefined }),
-    })
-  },
-})
+export const { public: toggleItem, forUser: toggleItemForUser } =
+  householdMutation({
+    args: { id: v.id('shoppingListItems'), checked: v.boolean() },
+    handler: async (ctx, { userId, householdId }, args) => {
+      assertHousehold(await ctx.db.get(args.id), householdId)
+      await ctx.db.patch(args.id, {
+        checked: args.checked,
+        // Unticking drops the name with it: nobody has it now.
+        ...(args.checked ? { checkedBy: userId } : { checkedBy: undefined }),
+      })
+    },
+  })
 
-export const addItem = mutation({
+export const { public: addItem, forUser: addItemForUser } = householdMutation({
   args: {
     listId: v.id('shoppingLists'),
     name: v.string(),
     quantity: v.optional(v.number()),
     unit: v.optional(unitValidator),
   },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
+  handler: async (ctx, { householdId }, args) => {
     assertHousehold(await ctx.db.get(args.listId), householdId)
 
     const name = args.name.trim()
@@ -456,68 +453,68 @@ export const addItem = mutation({
   },
 })
 
-export const updateItem = mutation({
-  args: {
-    id: v.id('shoppingListItems'),
-    name: v.optional(v.string()),
-    quantity: v.optional(v.union(v.number(), v.null())),
-    unit: v.optional(unitValidator),
-  },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
-    const existing = await ctx.db.get(args.id)
-    assertHousehold(existing, householdId)
+export const { public: updateItem, forUser: updateItemForUser } =
+  householdMutation({
+    args: {
+      id: v.id('shoppingListItems'),
+      name: v.optional(v.string()),
+      quantity: v.optional(v.union(v.number(), v.null())),
+      unit: v.optional(unitValidator),
+    },
+    handler: async (ctx, { householdId }, args) => {
+      const existing = await ctx.db.get(args.id)
+      assertHousehold(existing, householdId)
 
-    const patch: {
-      name?: string
-      quantity?: number | undefined
-      unit?: Doc<'shoppingListItems'>['unit']
-      approximate?: boolean
-      categoryId?: Id<'categories'>
-    } = {}
-    if (args.name !== undefined) {
-      const name = args.name.trim()
-      if (!name) {
-        throw new Error('Item name is required')
-      }
-      patch.name = name
+      const patch: {
+        name?: string
+        quantity?: number | undefined
+        unit?: Doc<'shoppingListItems'>['unit']
+        approximate?: boolean
+        categoryId?: Id<'categories'>
+      } = {}
+      if (args.name !== undefined) {
+        const name = args.name.trim()
+        if (!name) {
+          throw new Error('Item name is required')
+        }
+        patch.name = name
 
-      // Renamed to something the household has filed is renamed into that
-      // aisle. Renamed to something new leaves the aisle alone rather than
-      // quietly emptying it.
-      if (normalizeName(name) !== normalizeName(existing!.name)) {
-        const filed = await ctx.db
-          .query('groceryItems')
-          .withIndex('by_household_and_key', (q) =>
-            q.eq('householdId', householdId).eq('key', normalizeName(name)),
-          )
-          .unique()
-        if (filed?.categoryId) {
-          patch.categoryId = filed.categoryId
+        // Renamed to something the household has filed is renamed into that
+        // aisle. Renamed to something new leaves the aisle alone rather than
+        // quietly emptying it.
+        if (normalizeName(name) !== normalizeName(existing!.name)) {
+          const filed = await ctx.db
+            .query('groceryItems')
+            .withIndex('by_household_and_key', (q) =>
+              q.eq('householdId', householdId).eq('key', normalizeName(name)),
+            )
+            .unique()
+          if (filed?.categoryId) {
+            patch.categoryId = filed.categoryId
+          }
         }
       }
-    }
-    if (args.quantity !== undefined) {
-      // `null` from the client means "clear the amount", which Convex spells
-      // as an explicit undefined in the patch.
-      patch.quantity = args.quantity ?? undefined
-      // A hand-edited amount is exactly what the user asked for.
-      patch.approximate = false
-    }
-    if (args.unit !== undefined) {
-      patch.unit = args.unit
-    }
+      if (args.quantity !== undefined) {
+        // `null` from the client means "clear the amount", which Convex spells
+        // as an explicit undefined in the patch.
+        patch.quantity = args.quantity ?? undefined
+        // A hand-edited amount is exactly what the user asked for.
+        patch.approximate = false
+      }
+      if (args.unit !== undefined) {
+        patch.unit = args.unit
+      }
 
-    // Judged on the row as it will stand, since either field can be the one
-    // being edited.
-    patch.unit = unitForAmount(
-      'quantity' in patch ? patch.quantity : existing!.quantity,
-      patch.unit ?? existing!.unit,
-    )
+      // Judged on the row as it will stand, since either field can be the one
+      // being edited.
+      patch.unit = unitForAmount(
+        'quantity' in patch ? patch.quantity : existing!.quantity,
+        patch.unit ?? existing!.unit,
+      )
 
-    await ctx.db.patch(args.id, patch)
-  },
-})
+      await ctx.db.patch(args.id, patch)
+    },
+  })
 
 /**
  * Reorder by handing back the ids in the order you want them, usually one
@@ -543,14 +540,14 @@ export const reorderItems = mutation({
   },
 })
 
-export const removeItem = mutation({
-  args: { id: v.id('shoppingListItems') },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
-    assertHousehold(await ctx.db.get(args.id), householdId)
-    await ctx.db.delete(args.id)
-  },
-})
+export const { public: removeItem, forUser: removeItemForUser } =
+  householdMutation({
+    args: { id: v.id('shoppingListItems') },
+    handler: async (ctx, { householdId }, args) => {
+      assertHousehold(await ctx.db.get(args.id), householdId)
+      await ctx.db.delete(args.id)
+    },
+  })
 
 /**
  * Fold rows that are one ingredient under two names into a single row.
@@ -633,20 +630,20 @@ export const mergeItems = mutation({
 })
 
 /** Clear every ticked item, the "I've packed the bags" action. */
-export const clearChecked = mutation({
-  args: { listId: v.id('shoppingLists') },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
-    assertHousehold(await ctx.db.get(args.listId), householdId)
+export const { public: clearChecked, forUser: clearCheckedForUser } =
+  householdMutation({
+    args: { listId: v.id('shoppingLists') },
+    handler: async (ctx, { householdId }, args) => {
+      assertHousehold(await ctx.db.get(args.listId), householdId)
 
-    const items = await ctx.db
-      .query('shoppingListItems')
-      .withIndex('by_list', (q) => q.eq('listId', args.listId))
-      .collect()
-    for (const item of items) {
-      if (item.checked) {
-        await ctx.db.delete(item._id)
+      const items = await ctx.db
+        .query('shoppingListItems')
+        .withIndex('by_list', (q) => q.eq('listId', args.listId))
+        .collect()
+      for (const item of items) {
+        if (item.checked) {
+          await ctx.db.delete(item._id)
+        }
       }
-    }
-  },
-})
+    },
+  })

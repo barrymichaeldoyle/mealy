@@ -29,10 +29,7 @@ export async function getMembership(
   if (!userId) {
     return null
   }
-  return await ctx.db
-    .query('householdMembers')
-    .withIndex('by_user', (q) => q.eq('userId', userId))
-    .unique()
+  return await membershipFor(ctx, userId)
 }
 
 /** The household whose data the caller should see, or null when signed out. */
@@ -55,17 +52,38 @@ export async function requireHousehold(
   if (!identity) {
     throw new ConvexError('Not signed in')
   }
-  const userId = identity.subject
+  return await requireHouseholdFor(
+    ctx,
+    identity.subject,
+    identity.name ?? identity.nickname ?? 'Me',
+  )
+}
 
-  const existing = await ctx.db
+/** Whichever household this user is in, or null if they have none yet. */
+export async function membershipFor(
+  ctx: QueryCtx,
+  userId: string,
+): Promise<Doc<'householdMembers'> | null> {
+  return await ctx.db
     .query('householdMembers')
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .unique()
+}
+
+/**
+ * `requireHousehold` for a user named by the server rather than by a Clerk
+ * session. Only internal functions reach this, after something trusted has
+ * worked out who the user is.
+ */
+export async function requireHouseholdFor(
+  ctx: MutationCtx,
+  userId: string,
+  name: string,
+): Promise<{ userId: string; householdId: Id<'households'> }> {
+  const existing = await membershipFor(ctx, userId)
   if (existing) {
     return { userId, householdId: existing.householdId }
   }
-
-  const name = identity.name ?? identity.nickname ?? 'Me'
   const householdId = await createHousehold(ctx, userId, name)
   return { userId, householdId }
 }

@@ -1,7 +1,8 @@
 import { v } from 'convex/values'
-import { mutation, query } from './_generated/server'
+import { query } from './_generated/server'
 import { slotValidator } from './schema'
-import { assertHousehold, getHouseholdId, requireHousehold } from './lib/auth'
+import { assertHousehold, getHouseholdId } from './lib/auth'
+import { householdMutation, householdQuery } from './lib/functions'
 import { validateDate, validateServings } from './lib/validation'
 
 /**
@@ -9,13 +10,13 @@ import { validateDate, validateServings } from './lib/validation'
  * renders the "dinner" slot, but the query returns every slot so surfacing
  * breakfast/lunch later is a UI-only change.
  */
-export const listRange = query({
+export const { public: listRange, forUser: listRangeForUser } = householdQuery({
   args: { start: v.string(), end: v.string() },
-  handler: async (ctx, args) => {
-    const householdId = await getHouseholdId(ctx)
-    if (!householdId) {
+  handler: async (ctx, caller, args) => {
+    if (!caller) {
       return []
     }
+    const { householdId } = caller
 
     const meals = await ctx.db
       .query('plannedMeals')
@@ -72,15 +73,14 @@ export const forRecipe = query({
   },
 })
 
-export const addMeal = mutation({
+export const { public: addMeal, forUser: addMealForUser } = householdMutation({
   args: {
     date: v.string(),
     slot: v.optional(slotValidator),
     recipeId: v.id('recipes'),
     servings: v.optional(v.number()),
   },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
+  handler: async (ctx, { householdId }, args) => {
     const recipe = await ctx.db.get(args.recipeId)
     assertHousehold(recipe, householdId)
 
@@ -94,40 +94,41 @@ export const addMeal = mutation({
   },
 })
 
-export const setServings = mutation({
-  args: { id: v.id('plannedMeals'), servings: v.number() },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
-    assertHousehold(await ctx.db.get(args.id), householdId)
-    await ctx.db.patch(args.id, { servings: validateServings(args.servings) })
-  },
-})
+export const { public: setServings, forUser: setServingsForUser } =
+  householdMutation({
+    args: { id: v.id('plannedMeals'), servings: v.number() },
+    handler: async (ctx, { householdId }, args) => {
+      assertHousehold(await ctx.db.get(args.id), householdId)
+      await ctx.db.patch(args.id, { servings: validateServings(args.servings) })
+    },
+  })
 
 /** Swap the recipe in a slot, keeping the day and servings. */
-export const setRecipe = mutation({
-  args: { id: v.id('plannedMeals'), recipeId: v.id('recipes') },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
-    assertHousehold(await ctx.db.get(args.id), householdId)
-    assertHousehold(await ctx.db.get(args.recipeId), householdId)
-    await ctx.db.patch(args.id, { recipeId: args.recipeId })
-  },
-})
+export const { public: setRecipe, forUser: setRecipeForUser } =
+  householdMutation({
+    args: { id: v.id('plannedMeals'), recipeId: v.id('recipes') },
+    handler: async (ctx, { householdId }, args) => {
+      assertHousehold(await ctx.db.get(args.id), householdId)
+      assertHousehold(await ctx.db.get(args.recipeId), householdId)
+      await ctx.db.patch(args.id, { recipeId: args.recipeId })
+    },
+  })
 
-export const moveMeal = mutation({
-  args: { id: v.id('plannedMeals'), date: v.string() },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
-    assertHousehold(await ctx.db.get(args.id), householdId)
-    await ctx.db.patch(args.id, { date: validateDate(args.date) })
+export const { public: moveMeal, forUser: moveMealForUser } = householdMutation(
+  {
+    args: { id: v.id('plannedMeals'), date: v.string() },
+    handler: async (ctx, { householdId }, args) => {
+      assertHousehold(await ctx.db.get(args.id), householdId)
+      await ctx.db.patch(args.id, { date: validateDate(args.date) })
+    },
   },
-})
+)
 
-export const removeMeal = mutation({
-  args: { id: v.id('plannedMeals') },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
-    assertHousehold(await ctx.db.get(args.id), householdId)
-    await ctx.db.delete(args.id)
-  },
-})
+export const { public: removeMeal, forUser: removeMealForUser } =
+  householdMutation({
+    args: { id: v.id('plannedMeals') },
+    handler: async (ctx, { householdId }, args) => {
+      assertHousehold(await ctx.db.get(args.id), householdId)
+      await ctx.db.delete(args.id)
+    },
+  })

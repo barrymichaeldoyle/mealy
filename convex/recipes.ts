@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
-import { mutation, query } from './_generated/server'
 import { ingredientValidator } from './schema'
-import { assertHousehold, getHouseholdId, requireHousehold } from './lib/auth'
+import { assertHousehold } from './lib/auth'
+import { householdMutation, householdQuery } from './lib/functions'
 import { validateRecipe } from './lib/validation'
 import { defined } from './lib/optional'
 
@@ -16,13 +16,13 @@ const recipeFields = {
   steps: v.array(v.string()),
 }
 
-export const list = query({
+export const { public: list, forUser: listForUser } = householdQuery({
   args: {},
-  handler: async (ctx) => {
-    const householdId = await getHouseholdId(ctx)
-    if (!householdId) {
+  handler: async (ctx, caller) => {
+    if (!caller) {
       return []
     }
+    const { householdId } = caller
     const recipes = await ctx.db
       .query('recipes')
       .withIndex('by_household', (q) => q.eq('householdId', householdId))
@@ -31,25 +31,23 @@ export const list = query({
   },
 })
 
-export const get = query({
+export const { public: get, forUser: getForUser } = householdQuery({
   args: { id: v.id('recipes') },
-  handler: async (ctx, args) => {
-    const householdId = await getHouseholdId(ctx)
-    if (!householdId) {
+  handler: async (ctx, caller, args) => {
+    if (!caller) {
       return null
     }
     const recipe = await ctx.db.get(args.id)
-    if (!recipe || recipe.householdId !== householdId) {
+    if (!recipe || recipe.householdId !== caller.householdId) {
       return null
     }
     return recipe
   },
 })
 
-export const create = mutation({
+export const { public: create, forUser: createForUser } = householdMutation({
   args: recipeFields,
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
+  handler: async (ctx, { householdId }, args) => {
     return await ctx.db.insert('recipes', {
       householdId,
       ...defined(validateRecipe(args)),
@@ -57,10 +55,9 @@ export const create = mutation({
   },
 })
 
-export const update = mutation({
+export const { public: update, forUser: updateForUser } = householdMutation({
   args: { id: v.id('recipes'), ...recipeFields },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
+  handler: async (ctx, { householdId }, args) => {
     const { id, ...fields } = args
     assertHousehold(await ctx.db.get(id), householdId)
     await ctx.db.patch(id, defined(validateRecipe(fields)))
@@ -68,10 +65,9 @@ export const update = mutation({
   },
 })
 
-export const remove = mutation({
+export const { public: remove, forUser: removeForUser } = householdMutation({
   args: { id: v.id('recipes') },
-  handler: async (ctx, args) => {
-    const { householdId } = await requireHousehold(ctx)
+  handler: async (ctx, { householdId }, args) => {
     assertHousehold(await ctx.db.get(args.id), householdId)
 
     // Planned meals point at this recipe, so they go with it. Shopping list

@@ -3,6 +3,7 @@ import { mutation, query } from './_generated/server'
 import type { Id } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
 import { assertHousehold, getHouseholdId, requireHousehold } from './lib/auth'
+import { householdQuery } from './lib/functions'
 import { normalizeName } from './lib/units'
 import { nextSortOrder } from './lib/shops'
 import { defined } from './lib/optional'
@@ -41,13 +42,13 @@ async function categoriesFor(ctx: QueryCtx, householdId: Id<'households'>) {
 }
 
 /** Stores and aisles together: every screen that needs one needs the other. */
-export const overview = query({
+export const { public: overview, forUser: overviewForUser } = householdQuery({
   args: {},
-  handler: async (ctx) => {
-    const householdId = await getHouseholdId(ctx)
-    if (!householdId) {
+  handler: async (ctx, caller) => {
+    if (!caller) {
       return { stores: [], categories: [] }
     }
+    const { householdId } = caller
     return {
       stores: await storesFor(ctx, householdId),
       categories: await categoriesFor(ctx, householdId),
