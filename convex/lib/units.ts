@@ -1,6 +1,6 @@
-import { stemKey } from './ingredient-names'
+import { stemKey } from './ingredientNames'
 
-export { normalizeName } from './ingredient-names'
+export { normalizeName } from './ingredientNames'
 
 /**
  * Units, conversions and shopping-list consolidation.

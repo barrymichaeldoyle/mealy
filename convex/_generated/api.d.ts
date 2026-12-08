@@ -14,6 +14,7 @@ import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_dates from "../lib/dates.js";
 import type * as lib_functions from "../lib/functions.js";
+import type * as lib_ingredientNames from "../lib/ingredientNames.js";
 import type * as lib_lists from "../lib/lists.js";
 import type * as lib_mcp from "../lib/mcp.js";
 import type * as lib_oauth from "../lib/oauth.js";
@@ -44,6 +45,7 @@ declare const fullApi: ApiFromModules<{
   "lib/auth": typeof lib_auth;
   "lib/dates": typeof lib_dates;
   "lib/functions": typeof lib_functions;
+  "lib/ingredientNames": typeof lib_ingredientNames;
   "lib/lists": typeof lib_lists;
   "lib/mcp": typeof lib_mcp;
   "lib/oauth": typeof lib_oauth;
