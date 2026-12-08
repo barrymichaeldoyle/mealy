@@ -1,4 +1,9 @@
-import { v, type ObjectType, type PropertyValidators } from 'convex/values'
+import {
+  ConvexError,
+  v,
+  type ObjectType,
+  type PropertyValidators,
+} from 'convex/values'
 import {
   internalMutation,
   internalQuery,
@@ -8,12 +13,7 @@ import {
   type QueryCtx,
 } from '../_generated/server'
 import type { Id } from '../_generated/dataModel'
-import {
-  getMembership,
-  membershipFor,
-  requireHousehold,
-  requireHouseholdFor,
-} from './auth'
+import { getMembership, membershipFor, requireHousehold } from './auth'
 
 /** Who is asking, and which household they are asking about. */
 export type Caller = { userId: string; householdId: Id<'households'> }
@@ -23,6 +23,15 @@ export type Caller = { userId: string; householdId: Id<'households'> }
  * own arguments can collide with it.
  */
 const ACTING_USER = { actingUserId: v.string() }
+
+/**
+ * Someone can hold a Clerk account, and so an OAuth token, without ever
+ * having opened Mealy. The app makes their household on that first visit,
+ * named after them. A twin has no name to give it, so it asks for the visit
+ * rather than making a kitchen called after nobody.
+ */
+export const NO_HOUSEHOLD =
+  'This account has no Mealy kitchen yet. Open Mealy in a browser once to set it up, then try again.'
 
 /**
  * A household function registered twice over the same handler.
@@ -54,8 +63,15 @@ export function householdMutation<
       args: { ...definition.args, ...ACTING_USER },
       handler: async (ctx, all) => {
         const { actingUserId, args } = splitActingUser<Args>(all)
-        const caller = await requireHouseholdFor(ctx, actingUserId, 'Me')
-        return await definition.handler(ctx, caller, args)
+        const membership = await membershipFor(ctx, actingUserId)
+        if (!membership) {
+          throw new ConvexError(NO_HOUSEHOLD)
+        }
+        return await definition.handler(
+          ctx,
+          { userId: membership.userId, householdId: membership.householdId },
+          args,
+        )
       },
     }),
   }

@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest'
 import { convexTest } from 'convex-test'
 import { api, internal } from '../_generated/api'
 import schema from '../schema'
+import { hashAccessToken } from '../lib/tokens'
+import { NO_HOUSEHOLD } from '../lib/functions'
 
 const modules = import.meta.glob('../**/*.ts')
 
@@ -296,5 +298,44 @@ describe('OAuth discovery', () => {
       resource: expect.stringMatching(/\/mcp$/),
       bearer_methods_supported: ['header'],
     })
+  })
+})
+
+describe('someone who has never opened Mealy', () => {
+  /** A token for a user with no membership, as an OAuth sign-in can be. */
+  async function strangerToken(t: T) {
+    await t.run(async (ctx) => {
+      await ctx.db.insert('accessTokens', {
+        userId: 'user_stranger',
+        name: 'Grok',
+        hash: await hashAccessToken('mealy_pat_stranger'),
+        hint: 'nger',
+        createdAt: Date.now(),
+      })
+    })
+    return 'mealy_pat_stranger'
+  }
+
+  test('is told to open the app, by reads and writes alike', async () => {
+    const t = setup()
+    const token = await strangerToken(t)
+    for (const [name, args] of [
+      ['get_household', {}],
+      ['create_recipe', BOBOTIE],
+    ] as const) {
+      expect(await call(t, token, name, args)).toEqual({
+        error: NO_HOUSEHOLD,
+      })
+    }
+  })
+
+  test('does not get a household made for them', async () => {
+    const t = setup()
+    const token = await strangerToken(t)
+    await call(t, token, 'create_recipe', BOBOTIE)
+    const households = await t.run(
+      async (ctx) => await ctx.db.query('households').collect(),
+    )
+    expect(households).toEqual([])
   })
 })

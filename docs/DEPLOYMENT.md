@@ -128,11 +128,25 @@ npx convex env set CLERK_SECRET_KEY
 
 Without it, any bearer token that is not a Mealy token gets a 401.
 
-Then, in the Clerk dashboard, open **OAuth applications** and turn on
-dynamic client registration. MCP clients register themselves rather than
-being added by hand, so the OAuth flow stops at the first step without it.
-Leave the access token format on Clerk's default. The endpoint checks tokens
-through Clerk's verify API rather than parsing them.
+Then change three OAuth application settings on the Clerk instance. The
+Clerk CLI does it in one call. Swap `prod` for `dev` to do the development
+instance:
+
+```bash
+clerk api /instance/oauth_application_settings -X PATCH --instance prod \
+  -d '{"dynamic_oauth_client_registration":true,"oauth_jwt_access_tokens":false,"pkce_required":true}'
+```
+
+- Dynamic client registration on. MCP clients register themselves rather
+  than being added by hand, so the OAuth flow stops at the first step
+  without it.
+- JWT access tokens off. Clerk then issues opaque `oat_` tokens, which the
+  endpoint checks through Clerk's verify API. Clerk's own SDK only sends
+  opaque tokens to that API, and verifies JWTs locally instead.
+- PKCE required. MCP clients use it anyway, and it stops a stolen
+  authorisation code from being exchanged by anyone else.
+
+All three were set on both instances on 8 December 2026.
 
 The endpoint reads `CLERK_JWT_ISSUER_DOMAIN`, already set above, to tell
 clients where Clerk is.

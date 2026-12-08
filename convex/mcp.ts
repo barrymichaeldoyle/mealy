@@ -19,6 +19,7 @@ import {
 } from './lib/mcp'
 import { bearerToken, hashAccessToken, isAccessToken } from './lib/tokens'
 import { verifyClerkOAuthToken } from './lib/oauth'
+import { NO_HOUSEHOLD } from './lib/functions'
 
 /*
  * Every tool runs as one person, through the same internal twin of the
@@ -140,7 +141,17 @@ const TOOLS: Tool[] = [
       'The household this account belongs to: its name, members, the units its recipes use, and its shops and aisles with their ids. Call this first.',
     inputSchema: object({}),
     annotations: READ,
-    run: viaQuery(internal.households.summaryForUser),
+    run: async (ctx, userId, input) => {
+      const summary = await viaQuery(internal.households.summaryForUser)(
+        ctx,
+        userId,
+        input,
+      )
+      if (!summary) {
+        throw new ConvexError(NO_HOUSEHOLD)
+      }
+      return summary
+    },
   },
 
   // Recipes

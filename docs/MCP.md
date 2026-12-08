@@ -35,6 +35,11 @@ endpoint asks Clerk's API whether that token is still good on every request.
 claude.ai and ChatGPT connectors work this way. This needs the Clerk setup in
 [`DEPLOYMENT.md`](DEPLOYMENT.md#mcp-endpoint).
 
+Someone can hold a Clerk account without ever having opened Mealy, and the
+app is what makes their household on that first visit. Until then every tool
+answers with a message asking them to open Mealy once. A tool never makes a
+household itself, since it has no name to give it.
+
 **Personal access tokens.** For clients that take a header instead, make a
 token on the Household screen and send it as
 `Authorization: Bearer mealy_pat_...`. A token is shown once. Mealy stores

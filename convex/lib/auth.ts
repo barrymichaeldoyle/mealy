@@ -70,12 +70,8 @@ export async function membershipFor(
     .unique()
 }
 
-/**
- * `requireHousehold` for a user named by the server rather than by a Clerk
- * session. Only internal functions reach this, after something trusted has
- * worked out who the user is.
- */
-export async function requireHouseholdFor(
+/** The household this user is in, or a new one named after them. */
+async function requireHouseholdFor(
   ctx: MutationCtx,
   userId: string,
   name: string,
