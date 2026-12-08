@@ -91,9 +91,17 @@ npx convex env set CLERK_WEBHOOK_SECRET
 The handler returns 500 while that variable is unset. Svix retries a 500, so
 events queued before the secret is set are not lost.
 
+Svix only retries events it was asked to send. Until an endpoint exists,
+Clerk sends nothing, and deletions in that time leave their data behind.
+
 To check it end to end, delete a throwaway user in the Clerk dashboard and
 watch the delivery succeed in Clerk's webhook log. What the mutation does
 once it runs is covered by the tests in `convex/__tests__/`.
+
+Both instances were set up on 8 December 2026. Each endpoint is subscribed
+to `user.deleted` only, and both secrets are set. A real deletion on dev and
+a signed example event on production both returned 200. Before that date
+neither instance had a webhook app, so deletions sent nothing.
 
 ### Convex
 
