@@ -21,6 +21,7 @@ import { SaveNotice } from '../../components/ui/save-notice'
 import { useSaveState } from '../../hooks/use-save-state'
 import { UnitSystemCard } from '../../components/unit-picker'
 import { CatalogueCard, ShopsCard } from '../../components/shops-manager'
+import { AssistantsCard } from '../../components/assistants-card'
 import {
   useCreateInvite,
   useDisplayName,
@@ -70,6 +71,7 @@ function HouseholdScreen() {
               expiresAt={household.inviteExpiresAt}
               householdName={household.household.name}
             />
+            <AssistantsCard />
             {household.members.length > 1 && <LeaveCard />}
             <DataCard />
           </>

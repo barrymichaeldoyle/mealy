@@ -1,0 +1,300 @@
+import { describe, expect, test } from 'vitest'
+import { convexTest } from 'convex-test'
+import { api, internal } from '../_generated/api'
+import schema from '../schema'
+
+const modules = import.meta.glob('../**/*.ts')
+
+const BARRY = { subject: 'user_barry', name: 'Barry' }
+const SAM = { subject: 'user_sam', name: 'Sam' }
+
+function setup() {
+  return convexTest(schema, modules)
+}
+
+type T = ReturnType<typeof setup>
+
+async function tokenFor(t: T, identity: typeof BARRY) {
+  const as = t.withIdentity(identity)
+  await as.mutation(api.households.ensureCurrent, { name: identity.name })
+  return (await as.action(api.accessTokens.create, { name: 'Grok' })).token
+}
+
+let nextId = 1
+
+async function rpc(
+  t: T,
+  token: string | null,
+  method: string,
+  params?: unknown,
+) {
+  const response = await t.fetch('/mcp', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: nextId++, method, params }),
+  })
+  return { status: response.status, response, body: await response.json() }
+}
+
+/** A tool's result, parsed back out of the text the model would read. */
+async function call(
+  t: T,
+  token: string,
+  name: string,
+  args: Record<string, unknown> = {},
+) {
+  const { body } = await rpc(t, token, 'tools/call', { name, arguments: args })
+  const result = body.result as {
+    content: { text: string }[]
+    isError?: boolean
+  }
+  const text = result.content[0]?.text ?? ''
+  return result.isError
+    ? { error: text }
+    : { value: JSON.parse(text) as unknown }
+}
+
+const BOBOTIE = {
+  title: 'Bobotie',
+  servings: 4,
+  tags: ['bake'],
+  ingredients: [{ name: 'mince', quantity: 500, unit: 'g' }],
+  steps: ['Brown the mince.'],
+}
+
+describe('MCP endpoint', () => {
+  test('refuses a request with no token, pointing at OAuth discovery', async () => {
+    const t = setup()
+    const { status, response } = await rpc(t, null, 'tools/list')
+    expect(status).toBe(401)
+    expect(response.headers.get('WWW-Authenticate')).toMatch(
+      /^Bearer resource_metadata=".*\/\.well-known\/oauth-protected-resource\/mcp"$/,
+    )
+  })
+
+  test('refuses a token it does not know', async () => {
+    const t = setup()
+    const { status } = await rpc(t, 'mealy_pat_made_up', 'tools/list')
+    expect(status).toBe(401)
+  })
+
+  test('initialises and lists its tools', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    const init = await rpc(t, token, 'initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '1' },
+    })
+    expect(init.body.result.protocolVersion).toBe('2025-06-18')
+
+    const list = await rpc(t, token, 'tools/list')
+    const names = (list.body.result.tools as { name: string }[]).map(
+      (tool) => tool.name,
+    )
+    expect(names).toContain('create_recipe')
+    expect(names).toContain('generate_shopping_list_from_plan')
+    // Nothing that reaches membership or the account.
+    expect(names.some((name) => /invite|member|account/.test(name))).toBe(false)
+  })
+
+  test('a notification is accepted with no body', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    const response = await t.fetch('/mcp', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        method: 'notifications/initialized',
+      }),
+    })
+    expect(response.status).toBe(202)
+  })
+
+  test('plans a week and shops for it, as the token’s owner', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+
+    const created = await call(t, token, 'create_recipe', BOBOTIE)
+    const recipeId = created.value as string
+
+    await call(t, token, 'plan_meal', { date: '2026-08-18', recipeId })
+    const plan = await call(t, token, 'get_meal_plan', {
+      start: '2026-08-17',
+      end: '2026-08-23',
+    })
+    expect(plan.value).toMatchObject([
+      { date: '2026-08-18', servings: 4, recipe: { title: 'Bobotie' } },
+    ])
+
+    const lists = await call(t, token, 'generate_shopping_list_from_plan', {
+      start: '2026-08-17',
+      end: '2026-08-23',
+    })
+    const [listId] = lists.value as string[]
+    const list = await call(t, token, 'get_shopping_list', { id: listId })
+    expect(list.value).toMatchObject({
+      items: [{ name: 'mince', quantity: 500, unit: 'g' }],
+    })
+    // Bookkeeping stays out of what the model reads.
+    expect(JSON.stringify(list.value)).not.toContain('householdId')
+
+    // The app sees exactly what the assistant did.
+    const seen = await t.withIdentity(BARRY).query(api.recipes.list, {})
+    expect(seen.map((recipe) => recipe.title)).toEqual(['Bobotie'])
+  })
+
+  test('cannot see or change another household', async () => {
+    const t = setup()
+    const barry = await tokenFor(t, BARRY)
+    const sam = await tokenFor(t, SAM)
+    const recipeId = (await call(t, barry, 'create_recipe', BOBOTIE))
+      .value as string
+
+    expect((await call(t, sam, 'get_recipe', { id: recipeId })).value).toBe(
+      null,
+    )
+    expect(await call(t, sam, 'delete_recipe', { id: recipeId })).toEqual({
+      error: expect.stringContaining('Not found'),
+    })
+    expect(await call(t, sam, 'list_recipes')).toEqual({ value: [] })
+  })
+
+  test('an argument cannot change who the tool acts as', async () => {
+    const t = setup()
+    const barry = await tokenFor(t, BARRY)
+    const sam = await tokenFor(t, SAM)
+    await call(t, barry, 'create_recipe', BOBOTIE)
+
+    const sneaky = await call(t, sam, 'list_recipes', {
+      actingUserId: BARRY.subject,
+    })
+    expect(sneaky).toEqual({ value: [] })
+  })
+
+  test('bad arguments come back as a tool error the model can read', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    const result = await call(t, token, 'create_recipe', { title: 'No body' })
+    expect(result.error).toBeTruthy()
+
+    const unknown = await call(t, token, 'add_shopping_list_item', {
+      listId: 'not-an-id',
+      name: 'milk',
+    })
+    expect(unknown.error).toBeTruthy()
+  })
+
+  test('update_planned_meal moves and resizes in one call', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    const recipeId = (await call(t, token, 'create_recipe', BOBOTIE))
+      .value as string
+    const mealId = (
+      await call(t, token, 'plan_meal', { date: '2026-08-18', recipeId })
+    ).value as string
+
+    await call(t, token, 'update_planned_meal', {
+      id: mealId,
+      date: '2026-08-20',
+      servings: 2,
+    })
+    const plan = await call(t, token, 'get_meal_plan', {
+      start: '2026-08-17',
+      end: '2026-08-23',
+    })
+    expect(plan.value).toMatchObject([{ date: '2026-08-20', servings: 2 }])
+  })
+
+  test('get_household lists shops and aisles without invite tokens', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    await t.withIdentity(BARRY).mutation(api.households.createInvite, {})
+    const household = await call(t, token, 'get_household')
+    expect(household.value).toMatchObject({
+      name: 'Barry’s kitchen',
+      you: 'Barry',
+      members: [{ name: 'Barry', role: 'owner' }],
+    })
+    expect(JSON.stringify(household.value)).not.toMatch(/token/i)
+  })
+})
+
+describe('access tokens', () => {
+  test('only a hash is stored', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    const rows = await t.run(
+      async (ctx) => await ctx.db.query('accessTokens').collect(),
+    )
+    expect(rows).toHaveLength(1)
+    expect(JSON.stringify(rows)).not.toContain(token)
+    expect(rows[0]?.hint).toBe(token.slice(-4))
+  })
+
+  test('a revoked token stops working', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    const [row] = await t.withIdentity(BARRY).query(api.accessTokens.list, {})
+    await t
+      .withIdentity(BARRY)
+      .mutation(api.accessTokens.revoke, { id: row!._id })
+    expect((await rpc(t, token, 'tools/list')).status).toBe(401)
+  })
+
+  test('nobody else can revoke yours', async () => {
+    const t = setup()
+    await tokenFor(t, BARRY)
+    const [row] = await t.withIdentity(BARRY).query(api.accessTokens.list, {})
+    await expect(
+      t.withIdentity(SAM).mutation(api.accessTokens.revoke, { id: row!._id }),
+    ).rejects.toThrow('Not found')
+  })
+
+  test('the list shows names and hints, never hashes', async () => {
+    const t = setup()
+    await tokenFor(t, BARRY)
+    const rows = await t.withIdentity(BARRY).query(api.accessTokens.list, {})
+    expect(rows).toEqual([
+      expect.objectContaining({ name: 'Grok', lastUsedAt: null }),
+    ])
+    expect(rows[0]).not.toHaveProperty('hash')
+  })
+
+  test('using a token records when', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    await rpc(t, token, 'ping')
+    const [row] = await t.withIdentity(BARRY).query(api.accessTokens.list, {})
+    expect(row?.lastUsedAt).toEqual(expect.any(Number))
+  })
+
+  test('deleting the account deletes its tokens', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    await t.mutation(internal.households.deleteAccount, {
+      userId: BARRY.subject,
+    })
+    expect((await rpc(t, token, 'tools/list')).status).toBe(401)
+    const rows = await t.run(
+      async (ctx) => await ctx.db.query('accessTokens').collect(),
+    )
+    expect(rows).toEqual([])
+  })
+})
+
+describe('OAuth discovery', () => {
+  test('names the resource and the bearer method', async () => {
+    const t = setup()
+    const response = await t.fetch('/.well-known/oauth-protected-resource/mcp')
+    const body = await response.json()
+    expect(body).toMatchObject({
+      resource: expect.stringMatching(/\/mcp$/),
+      bearer_methods_supported: ['header'],
+    })
+  })
+})

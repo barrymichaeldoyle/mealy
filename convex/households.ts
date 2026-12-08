@@ -10,12 +10,14 @@ import {
   requireHousehold,
 } from './lib/auth'
 import {
+  DEFAULT_UNIT_SYSTEMS,
   isUniversalUnit,
   normalizeName,
   systemsForUnits,
   unitsForSystems,
 } from './lib/units'
 import { seedCategories } from './lib/seed'
+import { householdQuery } from './lib/functions'
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -606,6 +608,16 @@ export const removeMember = mutation({
 export const deleteAccount = internalMutation({
   args: { userId: v.string() },
   handler: async (ctx, args) => {
+    // Tokens belong to the person, so they go whatever happens to the
+    // household. An assistant holding one gets a 401 from here on.
+    const tokens = await ctx.db
+      .query('accessTokens')
+      .withIndex('by_user', (q) => q.eq('userId', args.userId))
+      .collect()
+    for (const row of tokens) {
+      await ctx.db.delete(row._id)
+    }
+
     // An invite records who made it, wherever that household is now, so
     // these go first and independently of membership.
     const created = await ctx.db
@@ -645,6 +657,60 @@ export const deleteAccount = internalMutation({
     }
 
     return { households: memberships.length }
+  },
+})
+
+function bySortOrder(
+  a: { sortOrder: number; name: string },
+  b: { sortOrder: number; name: string },
+): number {
+  return a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
+}
+
+/**
+ * The household as an assistant needs to see it before it does anything:
+ * what it is called, who is in it, which units its recipes use, and the
+ * shops and aisles a list can be filed under. Invite tokens stay out.
+ */
+export const { forUser: summaryForUser } = householdQuery({
+  args: {},
+  handler: async (ctx, caller) => {
+    if (!caller) {
+      return null
+    }
+    const household = await ctx.db.get(caller.householdId)
+    if (!household) {
+      return null
+    }
+    const people = await members(ctx, caller.householdId)
+    const [stores, categories] = await Promise.all([
+      ctx.db
+        .query('stores')
+        .withIndex('by_household', (q) =>
+          q.eq('householdId', caller.householdId),
+        )
+        .collect(),
+      ctx.db
+        .query('categories')
+        .withIndex('by_household', (q) =>
+          q.eq('householdId', caller.householdId),
+        )
+        .collect(),
+    ])
+    return {
+      name: household.name,
+      you: people.find((m) => m.userId === caller.userId)?.name ?? null,
+      members: people.map((m) => ({ name: m.name, role: m.role })),
+      units:
+        household.units ??
+        unitsForSystems(household.unitSystems ?? DEFAULT_UNIT_SYSTEMS),
+      stores: stores
+        .toSorted(bySortOrder)
+        .map((row) => ({ _id: row._id, name: row.name })),
+      aisles: categories
+        .toSorted(bySortOrder)
+        .map((row) => ({ _id: row._id, name: row.name })),
+    }
   },
 })
 

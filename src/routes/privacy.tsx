@@ -21,7 +21,7 @@ export const Route = createFileRoute('/privacy')({
   }),
 })
 
-const UPDATED = '19 August 2026'
+const UPDATED = '8 December 2026'
 
 const EMAIL_LINK = (
   <a href={`mailto:${CONTACT_EMAIL}`} className={legalLinkClass}>
@@ -42,7 +42,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: 'What we collect',
     blocks: [
-      { text: 'We collect four things, and nothing else.' },
+      { text: 'We collect five things, and nothing else.' },
       {
         list: [
           <>
@@ -64,6 +64,14 @@ const SECTIONS: LegalSection[] = [
             <strong className="font-medium text-ink-900">Invite links.</strong>{' '}
             When you invite someone to your household we store the link’s token,
             who created it, who accepted it and when.
+          </>,
+          <>
+            <strong className="font-medium text-ink-900">
+              Assistant tokens.
+            </strong>{' '}
+            When you make a token for an AI assistant we store the name you give
+            it, a fingerprint of the token, and when it was made and last used.
+            We cannot recover the token from the fingerprint.
           </>,
           <>
             <strong className="font-medium text-ink-900">
@@ -142,6 +150,17 @@ const SECTIONS: LegalSection[] = [
     ],
   },
   {
+    heading: 'AI assistants',
+    blocks: [
+      {
+        text: 'You can connect an AI assistant, such as Grok, Claude or ChatGPT, to Mealy. It then reads and changes your recipes, plans and lists when you ask it to, with the same access you have in the app. It cannot invite or remove anyone, or delete your account.',
+      },
+      {
+        text: 'Whatever the assistant reads goes to the company that runs it, under that company’s own privacy policy. We do not choose those companies and we have no contract with them. Revoke a token on the Household screen, or disconnect the assistant in its own settings, and it loses access on its next request.',
+      },
+    ],
+  },
+  {
     heading: 'Cookies',
     blocks: [
       {
@@ -184,7 +203,7 @@ const SECTIONS: LegalSection[] = [
     heading: 'What your household can see',
     blocks: [
       {
-        text: 'Mealy is built around shared kitchens, so this is worth being blunt about. Every member of your household can see, edit and delete every recipe, plan and list in it, and can see your display name. Anyone who opens your invite link while it is valid joins your household and gains that access.',
+        text: 'Mealy is built around shared kitchens, so this is worth being blunt about. Every member of your household can see, edit and delete every recipe, plan and list in it, and can see your display name. So can an AI assistant any member connects. Anyone who opens your invite link while it is valid joins your household and gains that access.',
       },
       {
         text: 'An invite link works once and expires after a week, and creating a new one retires the old. Treat it like a key. If you leave a household, the recipes, plans and lists you created stay with the people still there, because that data is not one person’s to take back.',

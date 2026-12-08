@@ -8,18 +8,24 @@
  * @module
  */
 
+import type * as accessTokens from "../accessTokens.js";
 import type * as households from "../households.js";
 import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_dates from "../lib/dates.js";
+import type * as lib_functions from "../lib/functions.js";
 import type * as lib_lists from "../lib/lists.js";
+import type * as lib_mcp from "../lib/mcp.js";
+import type * as lib_oauth from "../lib/oauth.js";
 import type * as lib_optional from "../lib/optional.js";
 import type * as lib_seed from "../lib/seed.js";
 import type * as lib_shops from "../lib/shops.js";
 import type * as lib_svix from "../lib/svix.js";
+import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_units from "../lib/units.js";
 import type * as lib_validation from "../lib/validation.js";
 import type * as lists from "../lists.js";
+import type * as mcp from "../mcp.js";
 import type * as migrations from "../migrations.js";
 import type * as plans from "../plans.js";
 import type * as recipes from "../recipes.js";
@@ -32,18 +38,24 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accessTokens: typeof accessTokens;
   households: typeof households;
   http: typeof http;
   "lib/auth": typeof lib_auth;
   "lib/dates": typeof lib_dates;
+  "lib/functions": typeof lib_functions;
   "lib/lists": typeof lib_lists;
+  "lib/mcp": typeof lib_mcp;
+  "lib/oauth": typeof lib_oauth;
   "lib/optional": typeof lib_optional;
   "lib/seed": typeof lib_seed;
   "lib/shops": typeof lib_shops;
   "lib/svix": typeof lib_svix;
+  "lib/tokens": typeof lib_tokens;
   "lib/units": typeof lib_units;
   "lib/validation": typeof lib_validation;
   lists: typeof lists;
+  mcp: typeof mcp;
   migrations: typeof migrations;
   plans: typeof plans;
   recipes: typeof recipes;

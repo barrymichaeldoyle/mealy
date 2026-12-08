@@ -110,6 +110,37 @@ Confirm the variable name without printing its value:
 npx convex env list --prod --names-only
 ```
 
+### MCP endpoint
+
+The MCP endpoint (see [`MCP.md`](MCP.md)) works with personal access tokens
+as soon as it is deployed. Nothing needs configuring for those.
+
+OAuth needs two more things on each Clerk instance and Convex deployment.
+
+Give Convex the Clerk secret key, so the endpoint can ask Clerk whether an
+OAuth access token is good. It is the same `sk_live_` or `sk_test_` key the
+web app uses. The command prompts for it:
+
+```bash
+npx convex env set --prod CLERK_SECRET_KEY
+npx convex env set CLERK_SECRET_KEY
+```
+
+Without it, any bearer token that is not a Mealy token gets a 401.
+
+Then, in the Clerk dashboard, open **OAuth applications** and turn on
+dynamic client registration. MCP clients register themselves rather than
+being added by hand, so the OAuth flow stops at the first step without it.
+Leave the access token format on Clerk's default. The endpoint checks tokens
+through Clerk's verify API rather than parsing them.
+
+The endpoint reads `CLERK_JWT_ISSUER_DOMAIN`, already set above, to tell
+clients where Clerk is.
+
+To check it, connect a client that supports OAuth, such as a claude.ai custom
+connector, to the production address. Approve the consent screen, then ask
+it to list your recipes.
+
 ### Cloudflare
 
 Log in to the Cloudflare account that owns `barrymichaeldoyle.com`:
@@ -194,6 +225,8 @@ Check these paths on a phone-sized viewport and a desktop browser:
 - The invite opens in a separate account and joins the same household.
 - `/household` downloads a JSON file holding that account's recipes.
 - Deleting a throwaway Clerk user empties its household in Convex.
+- `/household` makes an assistant token, and `list_recipes` over `/mcp`
+  with that token returns the recipe created above.
 
 Keep the development and production accounts visibly different while testing.
 Production starts with an empty Convex database.

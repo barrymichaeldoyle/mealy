@@ -88,6 +88,25 @@ export default defineSchema({
     // they have since left, which by_household no longer finds.
     .index('by_creator', ['createdBy']),
 
+  /**
+   * Personal access tokens, which let an AI assistant act as one person
+   * through the MCP endpoint. They belong to the person rather than the
+   * household, so a token follows its owner if they move kitchens. Only a
+   * hash is stored: the token itself is shown once, when it is made.
+   */
+  accessTokens: defineTable({
+    userId: v.string(), // Clerk subject
+    name: v.string(),
+    /** SHA-256 of the token, hex. What a request is matched on. */
+    hash: v.string(),
+    /** The last few characters, so a list of tokens can be told apart. */
+    hint: v.string(),
+    createdAt: v.number(),
+    lastUsedAt: v.optional(v.number()),
+  })
+    .index('by_user', ['userId'])
+    .index('by_hash', ['hash']),
+
   recipes: defineTable({
     householdId: v.id('households'),
     title: v.string(),

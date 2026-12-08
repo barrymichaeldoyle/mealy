@@ -318,6 +318,15 @@ If you have a deployment holding data written before households existed,
 `convex/migrations.ts` backfills it. The steps are in the comment at the
 top of that file.
 
+## AI assistants
+
+`/mcp` on the Convex site URL is an MCP server, so Grok, Claude, ChatGPT and
+other assistants can read and change a household's recipes, plan and lists.
+It accepts a personal access token made on the Household screen or a Clerk
+OAuth token. Each tool runs the internal twin of the function the app calls,
+so it gets the same household checks. [`docs/MCP.md`](docs/MCP.md) covers
+connecting a client, the tools, and how to add one.
+
 ## How consolidation works
 
 `convex/lib/units.ts` is the heart of the app and is covered by

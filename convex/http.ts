@@ -2,6 +2,13 @@ import { httpRouter } from 'convex/server'
 import { httpAction } from './_generated/server'
 import { internal } from './_generated/api'
 import { readSvixHeaders, verifySvixSignature } from './lib/svix'
+import {
+  authorizationServer,
+  handleGet,
+  handleOptions,
+  handlePost,
+  protectedResource,
+} from './mcp'
 
 const http = httpRouter()
 
@@ -48,6 +55,29 @@ http.route({
     // configured with extra events does not pile up retries.
     return new Response(null, { status: 200 })
   }),
+})
+
+/*
+ * The MCP endpoint, which lets an AI assistant read and change the
+ * household on someone's behalf. See docs/MCP.md.
+ */
+http.route({ path: '/mcp', method: 'POST', handler: handlePost })
+http.route({ path: '/mcp', method: 'GET', handler: handleGet })
+http.route({ path: '/mcp', method: 'OPTIONS', handler: handleOptions })
+
+// OAuth discovery. RFC 9728 puts the resource's own path after the
+// well-known prefix, and some clients only try the bare form, so both.
+for (const path of [
+  '/.well-known/oauth-protected-resource',
+  '/.well-known/oauth-protected-resource/mcp',
+]) {
+  http.route({ path, method: 'GET', handler: protectedResource })
+  http.route({ path, method: 'OPTIONS', handler: handleOptions })
+}
+http.route({
+  path: '/.well-known/oauth-authorization-server',
+  method: 'GET',
+  handler: authorizationServer,
 })
 
 function parse(body: string): unknown {
