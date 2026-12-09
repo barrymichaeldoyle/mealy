@@ -147,18 +147,23 @@ export function AssistantsCard() {
   )
 }
 
-/** Read-only so it can be selected on a phone, with a Copy button beside. */
+/**
+ * Read-only so it can be selected on a phone, with a Copy button beside. It
+ * wraps rather than scrolls, because a single-line field cut the address off
+ * before `/mcp` at phone width, and you should see what you are copying.
+ */
 function CopyField({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false)
 
   return (
-    <div className="flex gap-2">
-      <input
+    <div className="flex items-start gap-2">
+      <textarea
         readOnly
         value={value}
+        rows={2}
         aria-label={label}
         onFocus={(event) => event.currentTarget.select()}
-        className="w-full min-w-0 rounded-card border border-line bg-paper-50 px-3 py-2.5 font-mono text-meta text-ink-600"
+        className="w-full min-w-0 resize-none rounded-card border border-line bg-paper-50 px-3 py-2.5 font-mono text-meta break-all text-ink-600"
       />
       <Button
         variant="secondary"
