@@ -229,7 +229,7 @@ const SECTIONS: LegalSection[] = [
     heading: 'What a linked kitchen can see',
     blocks: [
       {
-        text: 'Linking your kitchen with another lets each of you read the other’s recipes. A linked kitchen sees your household’s name, the display names of its members, and every recipe you have not set to “Only this kitchen”. It does not see your plans, your shopping lists, your email address or anything else. It cannot change your recipes.',
+        text: 'Linking your kitchen with another lets each of you read the other’s recipes. A linked kitchen sees your household’s name, the display names of its members, and every recipe you have not set to “Only this kitchen”. It does not see your plans, your shopping lists, your email address or anything else. It cannot change your recipes. An AI assistant one of its members connects can read and copy the same recipes, and nothing more.',
       },
       {
         text: 'A linked kitchen can copy any recipe it can read. The copy is then theirs: it stays in their kitchen if you unlink, edit the original, or delete your account, with a note of which kitchen it came from. You can see how many times a recipe has been copied or starred, but not by whom.',

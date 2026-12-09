@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import type { QueryCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
 import { householdQuery } from './lib/functions'
-import { canRead, findLink, linkedHouseholdIds } from './lib/sharing'
+import { canRead, findLink, linkedHouseholdIds, linksOf } from './lib/sharing'
 
 /*
  * Reading other kitchens' recipes. Every function here goes through
@@ -77,7 +77,7 @@ export const { public: kitchen } = householdQuery({
  * buttons. Your own recipes answer with `owned` so the page can send you to
  * the real one.
  */
-export const { public: recipe } = householdQuery({
+export const { public: recipe, forUser: recipeForUser } = householdQuery({
   args: { id: v.id('recipes') },
   handler: async (ctx, caller, args) => {
     if (!caller) {
@@ -159,5 +159,45 @@ export const { public: attribution } = householdQuery({
       sourceRecipeId: source._id,
       readable: canRead(source, caller.householdId, linked),
     }
+  },
+})
+
+/**
+ * Every recipe your linked kitchens share with you, A to Z, with the names
+ * of its ingredients. For assistants, which answer "what has my sister got
+ * that uses chickpeas?" in one call rather than one per recipe. There is no
+ * public twin: the app shows one kitchen at a time.
+ */
+export const { forUser: linkedRecipesForUser } = householdQuery({
+  args: {},
+  handler: async (ctx, caller) => {
+    if (!caller) {
+      return []
+    }
+    const links = await linksOf(ctx, caller.householdId)
+    const linked = new Set(links.map((link) => link.householdId))
+    const result = []
+    for (const link of links) {
+      const name = await kitchenName(ctx, link.householdId)
+      const recipes = await ctx.db
+        .query('recipes')
+        .withIndex('by_household', (q) => q.eq('householdId', link.householdId))
+        .collect()
+      for (const found of recipes) {
+        if (canRead(found, caller.householdId, linked)) {
+          result.push({
+            _id: found._id,
+            title: found.title,
+            kitchen: name,
+            servings: found.servings,
+            tags: found.tags,
+            ingredients: found.ingredients.map((ingredient) => ingredient.name),
+            prepTimeMinutes: found.prepTimeMinutes ?? null,
+            cookTimeMinutes: found.cookTimeMinutes ?? null,
+          })
+        }
+      }
+    }
+    return result.toSorted((a, b) => a.title.localeCompare(b.title))
   },
 })

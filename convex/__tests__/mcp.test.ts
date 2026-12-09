@@ -67,7 +67,7 @@ const BOBOTIE = {
   title: 'Bobotie',
   servings: 4,
   tags: ['bake'],
-  ingredients: [{ name: 'mince', quantity: 500, unit: 'g' }],
+  ingredients: [{ name: 'mince', quantity: 500, unit: 'g' as const }],
   steps: ['Brown the mince.'],
 }
 
@@ -442,5 +442,93 @@ describe('importing a recipe from a web page', () => {
     })
     expect(result).toEqual({ error: expect.stringContaining('private') })
     expect(fetched).not.toHaveBeenCalled()
+  })
+})
+
+describe('linked kitchens over MCP', () => {
+  async function linkedWithSam() {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    await tokenFor(t, SAM)
+    const sam = t.withIdentity(SAM)
+    const curry = await sam.mutation(api.recipes.create, {
+      title: 'Chickpea curry',
+      servings: 4,
+      tags: ['quick'],
+      ingredients: [{ name: 'chickpeas', quantity: 400, unit: 'g' }],
+      steps: ['Simmer.'],
+    })
+    const secret = await sam.mutation(api.recipes.create, {
+      ...BOBOTIE,
+      title: 'Gran’s secret stew',
+    })
+    await sam.mutation(api.recipes.setVisibility, {
+      id: secret,
+      visibility: 'household',
+    })
+    const invite = await sam.mutation(api.links.createInvite, {})
+    await t.withIdentity(BARRY).mutation(api.links.accept, { token: invite })
+    return { t, token, curry, secret }
+  }
+
+  test('lists what linked kitchens share, with ingredient names', async () => {
+    const { t, token } = await linkedWithSam()
+    const result = await call(t, token, 'list_linked_recipes')
+    expect(result.value).toEqual([
+      expect.objectContaining({
+        title: 'Chickpea curry',
+        kitchen: expect.stringContaining('Sam'),
+        ingredients: ['chickpeas'],
+      }),
+    ])
+  })
+
+  test('is empty with no links', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    expect(await call(t, token, 'list_linked_recipes')).toEqual({ value: [] })
+  })
+
+  test('reads one recipe, but never a private one', async () => {
+    const { t, token, curry, secret } = await linkedWithSam()
+    const read = await call(t, token, 'get_linked_recipe', { id: curry })
+    expect(read.value).toMatchObject({
+      title: 'Chickpea curry',
+      steps: ['Simmer.'],
+      yourCopyId: null,
+    })
+    const refused = await call(t, token, 'get_linked_recipe', { id: secret })
+    expect(refused).toEqual({ error: expect.stringContaining('No recipe') })
+  })
+
+  test('copies once, then hands back the same copy', async () => {
+    const { t, token, curry, secret } = await linkedWithSam()
+    const first = await call(t, token, 'copy_linked_recipe', { id: curry })
+    expect(first.value).toMatchObject({
+      title: 'Chickpea curry',
+      copiedFrom: { recipeId: curry },
+    })
+    const again = await call(t, token, 'copy_linked_recipe', { id: curry })
+    expect(again.value).toEqual(first.value)
+
+    const read = await call(t, token, 'get_linked_recipe', { id: curry })
+    expect(read.value).toMatchObject({
+      yourCopyId: (first.value as { _id: string })._id,
+    })
+    const mine = await call(t, token, 'list_recipes')
+    expect(mine.value).toHaveLength(1)
+
+    const refused = await call(t, token, 'copy_linked_recipe', { id: secret })
+    expect(refused).toEqual({ error: expect.stringContaining('not one you') })
+  })
+
+  test('sends the household’s own recipes to get_recipe', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    const own = await t
+      .withIdentity(BARRY)
+      .mutation(api.recipes.create, BOBOTIE)
+    const result = await call(t, token, 'get_linked_recipe', { id: own })
+    expect(result).toEqual({ error: expect.stringContaining('get_recipe') })
   })
 })

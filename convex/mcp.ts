@@ -2,6 +2,7 @@ import { ConvexError } from 'convex/values'
 import type { FunctionArgs, FunctionReference } from 'convex/server'
 import { httpAction, type ActionCtx } from './_generated/server'
 import { internal } from './_generated/api'
+import type { Id } from './_generated/dataModel'
 import { slotValidator, unitValidator } from './schema'
 import {
   handleMessage,
@@ -250,6 +251,78 @@ const TOOLS: Tool[] = [
       const id = await ctx.runMutation(internal.recipes.createForUser, {
         ...imported,
         servings,
+        actingUserId: userId,
+      })
+      return await ctx.runQuery(internal.recipes.getForUser, {
+        id,
+        actingUserId: userId,
+      })
+    },
+  },
+  // Linked kitchens
+  {
+    name: 'list_linked_recipes',
+    title: 'List recipes from linked kitchens',
+    description:
+      'Every recipe that kitchens linked to this household share with it, A to Z, with which kitchen it is from and the names of its ingredients. Empty if the household has no linked kitchens: linking is done in the app, on the Household screen. These recipes are read-only. Use copy_linked_recipe to cook or plan one.',
+    inputSchema: object({}),
+    annotations: READ,
+    run: viaQuery(internal.explore.linkedRecipesForUser),
+  },
+  {
+    name: 'get_linked_recipe',
+    title: 'Get recipe from a linked kitchen',
+    description:
+      'One recipe from a linked kitchen, with its ingredients and steps. Says whether the household already has a copy, and its id.',
+    inputSchema: object({ id: text('Recipe id, from list_linked_recipes.') }, [
+      'id',
+    ]),
+    annotations: READ,
+    run: async (ctx, userId, input) => {
+      const found = await ctx.runQuery(internal.explore.recipeForUser, {
+        id: input['id'] as Id<'recipes'>,
+        actingUserId: userId,
+      })
+      if (!found) {
+        throw new ConvexError(
+          'No recipe with that id is shared with this household.',
+        )
+      }
+      if (found.owned) {
+        throw new ConvexError(
+          'That recipe is this household’s own. Use get_recipe.',
+        )
+      }
+      const { recipe, kitchenName, copyId } = found
+      return {
+        _id: recipe._id,
+        kitchen: kitchenName,
+        title: recipe.title,
+        description: recipe.description ?? null,
+        servings: recipe.servings,
+        prepTimeMinutes: recipe.prepTimeMinutes ?? null,
+        cookTimeMinutes: recipe.cookTimeMinutes ?? null,
+        tags: recipe.tags,
+        ingredients: recipe.ingredients,
+        steps: recipe.steps,
+        sourceUrl: recipe.sourceUrl ?? null,
+        yourCopyId: copyId,
+      }
+    },
+  },
+  {
+    name: 'copy_linked_recipe',
+    title: 'Copy recipe from a linked kitchen',
+    description:
+      'Copy a linked kitchen’s recipe into this household, so it can be planned, shopped for and edited. The copy notes where it came from and stays if the kitchens unlink. If the household already has a copy, returns that one instead of making another. Returns the household’s recipe: plan it with its _id.',
+    inputSchema: object({ id: text('Recipe id, from list_linked_recipes.') }, [
+      'id',
+    ]),
+    annotations: WRITE,
+    run: async (ctx, userId, input) => {
+      const id = await ctx.runMutation(internal.recipes.copyForUser, {
+        id: input['id'] as Id<'recipes'>,
+        reuse: true,
         actingUserId: userId,
       })
       return await ctx.runQuery(internal.recipes.getForUser, {

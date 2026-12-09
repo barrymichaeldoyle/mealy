@@ -85,6 +85,9 @@ ask for.
 | `update_recipe`                       | Replace a recipe                     |
 | `import_recipe_from_url`              | Read a recipe page and save it       |
 | `delete_recipe`                       | Delete a recipe and its plan entries |
+| `list_linked_recipes`                 | What linked kitchens share with you  |
+| `get_linked_recipe`                   | One of those recipes in full         |
+| `copy_linked_recipe`                  | Copy one into your own recipes       |
 | `get_meal_plan`                       | Meals between two dates              |
 | `plan_meal`                           | Put a recipe on a day                |
 | `update_planned_meal`                 | Move, resize or swap a meal          |
@@ -140,7 +143,12 @@ To add a tool, convert the function it needs to `householdMutation` or
   readers, and the tool says so rather than getting round it.
 - Every OAuth request makes a call to Clerk's API, which adds latency.
   Personal access tokens are checked against the database instead.
-- There is no rate limit beyond what Convex and Clerk impose.
+- Importing shares the household's allowance with the app: 30 in a burst,
+  then one every two minutes. Nothing else has a rate limit beyond what
+  Convex and Clerk impose.
+- An assistant can read and copy linked kitchens' recipes, but it cannot
+  link or unlink kitchens, star a recipe, or change who sees one. Those
+  stay in the app.
 - Dates are `YYYY-MM-DD` with no time zone. The assistant has to know what
   day it is where the household is.
 - Generated list quantities are in grams, millilitres or a count. Volume and
