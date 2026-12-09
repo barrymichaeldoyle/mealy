@@ -20,7 +20,7 @@ import {
 import { bearerToken, hashAccessToken, isAccessToken } from './lib/tokens'
 import { verifyClerkOAuthToken } from './lib/oauth'
 import { NO_HOUSEHOLD } from './lib/functions'
-import { importRecipe } from './lib/recipeImport'
+import { importForUser } from './recipeImport'
 
 /*
  * Every tool runs as one person, through the same internal twin of the
@@ -234,7 +234,11 @@ const TOOLS: Tool[] = [
     ),
     annotations: { ...WRITE, openWorldHint: true },
     run: async (ctx, userId, input) => {
-      const imported = await importRecipe(String(input['url'] ?? ''))
+      const imported = await importForUser(
+        ctx,
+        userId,
+        String(input['url'] ?? ''),
+      )
       const given = input['servings']
       const servings =
         imported.servings ?? (typeof given === 'number' ? given : undefined)

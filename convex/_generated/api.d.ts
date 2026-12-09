@@ -21,6 +21,7 @@ import type * as lib_lists from "../lib/lists.js";
 import type * as lib_mcp from "../lib/mcp.js";
 import type * as lib_oauth from "../lib/oauth.js";
 import type * as lib_optional from "../lib/optional.js";
+import type * as lib_rateLimits from "../lib/rateLimits.js";
 import type * as lib_recipeImport from "../lib/recipeImport.js";
 import type * as lib_seed from "../lib/seed.js";
 import type * as lib_sharing from "../lib/sharing.js";
@@ -58,6 +59,7 @@ declare const fullApi: ApiFromModules<{
   "lib/mcp": typeof lib_mcp;
   "lib/oauth": typeof lib_oauth;
   "lib/optional": typeof lib_optional;
+  "lib/rateLimits": typeof lib_rateLimits;
   "lib/recipeImport": typeof lib_recipeImport;
   "lib/seed": typeof lib_seed;
   "lib/sharing": typeof lib_sharing;
@@ -102,4 +104,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+};

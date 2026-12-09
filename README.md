@@ -351,6 +351,11 @@ text, so "2 cups minus 2 tablespoons flour" comes out wrong and needs fixing
 by hand. The page is fetched from Convex, never from a private address, and
 redirects are checked hop by hop.
 
+Each household gets 30 imports in a burst, then one every two minutes,
+shared between the form and the assistant tool. The limit lives in
+`convex/lib/rateLimits.ts` and uses the `@convex-dev/rate-limiter`
+component, so it holds when two requests arrive at once.
+
 ## AI assistants
 
 `/mcp` on the Convex site URL is an MCP server, so Grok, Claude, ChatGPT and

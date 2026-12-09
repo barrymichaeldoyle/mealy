@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
+import { register as registerRateLimiter } from '@convex-dev/rate-limiter/test'
 import { api, internal } from '../_generated/api'
 import schema from '../schema'
 import { hashAccessToken } from '../lib/tokens'
 import { NO_HOUSEHOLD } from '../lib/functions'
+import { IMPORT_LIMIT } from '../lib/rateLimits'
 
 const modules = import.meta.glob('../**/*.ts')
 
@@ -11,7 +13,9 @@ const BARRY = { subject: 'user_barry', name: 'Barry' }
 const SAM = { subject: 'user_sam', name: 'Sam' }
 
 function setup() {
-  return convexTest(schema, modules)
+  const t = convexTest(schema, modules)
+  registerRateLimiter(t)
+  return t
 }
 
 type T = ReturnType<typeof setup>
@@ -384,6 +388,30 @@ describe('importing a recipe from a web page', () => {
 
     const listed = await t.withIdentity(BARRY).query(api.recipes.list, {})
     expect(listed.map((recipe) => recipe.title)).toEqual(['Bobotie'])
+  })
+
+  test('stops a household that imports too much, before fetching', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    await tokenFor(t, SAM)
+    for (let i = 0; i < IMPORT_LIMIT.capacity; i += 1) {
+      await t.mutation(internal.recipeImport.takeImport, {
+        userId: BARRY.subject,
+      })
+    }
+    const fetched = vi.fn<() => Promise<Response>>()
+    vi.stubGlobal('fetch', fetched)
+
+    const refused = await call(t, token, 'import_recipe_from_url', {
+      url: PAGE_URL,
+    })
+    expect(refused).toEqual({ error: expect.stringContaining('Try again') })
+    expect(fetched).not.toHaveBeenCalled()
+
+    // Another kitchen has its own allowance.
+    await expect(
+      t.mutation(internal.recipeImport.takeImport, { userId: SAM.subject }),
+    ).resolves.toBeNull()
   })
 
   test('asks for servings when the page does not say', async () => {
