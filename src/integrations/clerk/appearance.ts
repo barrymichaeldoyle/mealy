@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react'
 import type { ClerkProvider } from '@clerk/tanstack-react-start'
+import type { Theme } from '../../lib/theme'
 
 type Appearance = NonNullable<
   ComponentProps<typeof ClerkProvider>['appearance']
@@ -7,26 +8,71 @@ type Appearance = NonNullable<
 
 /*
  * Clerk renders its own markup, so the theme has to be handed to it as
- * literal values. These mirror the tokens in src/styles.css: change one,
- * change the other. See docs/DESIGN_Specification.md §2.
+ * literal values. These mirror the tokens in src/styles.css, light and
+ * dark: change one, change the other. See docs/DESIGN_Specification.md §2.
  */
-export const clerkAppearance: Appearance = {
-  variables: {
-    colorPrimary: '#2d5a3d', // basil-700
-    colorBackground: '#faf7f0', // paper-50
-    colorDanger: '#a83722', // tomato-700
-    colorSuccess: '#2d5a3d', // basil-700
-    fontFamily: "'Inter Variable', ui-sans-serif, system-ui, sans-serif",
-    borderRadius: '10px', // --radius-card
+type Palette = {
+  paper50: string
+  paper100: string
+  line: string
+  ink900: string
+  ink400: string
+  basil700: string
+  tomato700: string
+}
+
+const PALETTES: Record<Theme, Palette> = {
+  light: {
+    paper50: '#faf7f0',
+    paper100: '#f3eee2',
+    line: '#877e6a',
+    ink900: '#262115',
+    ink400: '#6b624f',
+    basil700: '#2d5a3d',
+    tomato700: '#a83722',
   },
-  elements: {
-    headerTitle: {
-      fontFamily: "'Fraunces Variable', Georgia, serif",
-      fontWeight: 600,
-      color: '#262115', // ink-900
+  dark: {
+    paper50: '#1c1913',
+    paper100: '#24201a',
+    line: '#8c8371',
+    ink900: '#f3eee2',
+    ink400: '#ada38e',
+    basil700: '#8cc79b',
+    tomato700: '#f29680',
+  },
+}
+
+export function clerkAppearance(theme: Theme): Appearance {
+  const c = PALETTES[theme]
+  return {
+    variables: {
+      colorPrimary: c.basil700,
+      colorPrimaryForeground: c.paper50,
+      colorBackground: c.paper50,
+      colorForeground: c.ink900,
+      colorMutedForeground: c.ink400,
+      colorInput: c.paper50,
+      colorInputForeground: c.ink900,
+      colorBorder: c.line,
+      colorNeutral: c.ink900,
+      colorMuted: c.paper100,
+      colorDanger: c.tomato700,
+      colorSuccess: c.basil700,
+      fontFamily: "'Inter Variable', ui-sans-serif, system-ui, sans-serif",
+      borderRadius: '10px', // --radius-card
     },
-    formFieldInput: { backgroundColor: '#faf7f0' }, // paper-50
-  },
+    elements: {
+      headerTitle: {
+        fontFamily: "'Fraunces Variable', Georgia, serif",
+        fontWeight: 600,
+        color: c.ink900,
+      },
+      formFieldInput: { backgroundColor: c.paper50 },
+      // Clerk mixes this label from colorNeutral, which lands at 4.46:1 on
+      // light paper. Ink clears it in both themes.
+      socialButtonsBlockButtonText: { color: c.ink900 },
+    },
+  }
 }
 
 /*

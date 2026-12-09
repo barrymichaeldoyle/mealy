@@ -6,6 +6,7 @@ import { AppClerkProvider } from '../integrations/clerk/provider'
 import { AppConvexProvider } from '../integrations/convex/provider'
 
 import appCss from '../styles.css?url'
+import { THEME_BOOT_SCRIPT, THEME_CHROME } from '../lib/theme'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -16,8 +17,9 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1, viewport-fit=cover',
       },
       // Paper, not basil: the browser chrome should blend with the app
-      // background rather than shout. See docs/LOGO_Specification.md.
-      { name: 'theme-color', content: '#faf7f0' },
+      // background rather than shout. See docs/LOGO_Specification.md. The
+      // theme boot script swaps it for the dark paper when that applies.
+      { name: 'theme-color', content: THEME_CHROME.light },
       { title: 'Mealy' },
       {
         name: 'description',
@@ -45,9 +47,13 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // The boot script sets data-theme before React hydrates, so the server's
+    // HTML and the browser's legitimately differ on that one attribute.
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
+        {/* After HeadContent, so the theme-color meta it updates exists. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body>
         {/* Clerk wraps Convex: the Convex client reads Clerk's auth token. */}

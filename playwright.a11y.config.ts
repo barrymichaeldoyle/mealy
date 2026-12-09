@@ -19,6 +19,11 @@ export default defineConfig({
       name: 'mobile-chromium',
       use: { ...devices['Pixel 7'] },
     },
+    // Dark mode swaps every colour token, so contrast is checked again in it.
+    {
+      name: 'mobile-chromium-dark',
+      use: { ...devices['Pixel 7'], colorScheme: 'dark' },
+    },
   ],
   /*
    * Its own port, and strict about it. Port 3000 is a popular default, and a

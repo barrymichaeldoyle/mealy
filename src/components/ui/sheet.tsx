@@ -56,7 +56,7 @@ export function Sheet({
       aria-label={title}
       className={cn(
         'max-h-[calc(100dvh-env(safe-area-inset-top,0px))] w-full max-w-lg',
-        'bg-paper-100 p-0 backdrop:bg-ink-900/30 open:flex open:flex-col',
+        'bg-paper-100 p-0 backdrop:bg-scrim/40 open:flex open:flex-col',
         'rounded-t-[1.25rem] sm:rounded-[1.25rem]',
         'mx-auto mt-auto mb-0 sm:my-auto',
         'shadow-[0_-4px_24px_rgba(38,33,21,0.16)]',

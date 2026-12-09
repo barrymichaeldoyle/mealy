@@ -1,4 +1,4 @@
-import { LOGO_COLOURS, MARK } from '../../lib/logo'
+import { MARK } from '../../lib/logo'
 import { cn } from '../../lib/cn'
 
 /**
@@ -8,6 +8,10 @@ import { cn } from '../../lib/cn'
  * Decorative by design. Every lockup in the app pairs it with the wordmark
  * as real text, so announcing it again would just repeat "Mealy". Below
  * 24px use the favicon instead, which drops the tip leaf.
+ *
+ * Colours come from the `logo` tokens rather than `LOGO_COLOURS`, so the
+ * mark lightens with the rest of the page in dark mode. The generated icons
+ * keep the fixed values.
  */
 export function Logo({ className }: { className?: string }) {
   return (
@@ -20,16 +24,16 @@ export function Logo({ className }: { className?: string }) {
     >
       <path
         d={MARK.stem}
-        stroke={LOGO_COLOURS.basil}
+        className="stroke-logo"
         strokeWidth={MARK.stemWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       {MARK.leaves.map((leaf) => (
-        <path key={leaf} d={leaf} fill={LOGO_COLOURS.basil} />
+        <path key={leaf} d={leaf} className="fill-logo" />
       ))}
       {MARK.tipLeaf ? (
-        <path d={MARK.tipLeaf} fill={LOGO_COLOURS.basilLight} />
+        <path d={MARK.tipLeaf} className="fill-logo-light" />
       ) : null}
     </svg>
   )

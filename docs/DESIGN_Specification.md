@@ -89,8 +89,39 @@ Usage rules, which are the important part:
 | Checked item    | `basil-100` tint, strikethrough `ink-400`  |
 | Focus ring      | 2px `basil-700`, 2px offset                |
 
-Dark mode is out of MVP scope, but these tokens make it a swap later
-(dark paper `#1c1913`, and so on). Do not half-implement it now.
+Dark mode is the same tokens with other values, set on `<html>` as
+`data-theme="dark"` (see `src/styles.css`). Each token keeps its meaning:
+paper is the surface, ink the text. Basil and tomato go light, so a
+`basil-700` button with `paper-50` text becomes a light green fill with
+dark text and still reads. Components never branch on the theme. The
+exceptions get their own tokens: `logo` and `logo-light` for the mark,
+which must stay green, and `scrim` behind a sheet, which must stay dark.
+
+| Token        | Light     | Dark      |
+| ------------ | --------- | --------- |
+| `paper-50`   | `#faf7f0` | `#1c1913` |
+| `paper-100`  | `#f3eee2` | `#24201a` |
+| `paper-200`  | `#e7dfcd` | `#302b22` |
+| `paper-300`  | `#d3c8ae` | `#433c30` |
+| `line`       | `#877e6a` | `#8c8371` |
+| `ink-900`    | `#262115` | `#f3eee2` |
+| `ink-600`    | `#5c5443` | `#d2c9b6` |
+| `ink-400`    | `#6b624f` | `#ada38e` |
+| `basil-700`  | `#2d5a3d` | `#8cc79b` |
+| `basil-800`  | `#234a31` | `#a7d8b3` |
+| `basil-100`  | `#dfeadf` | `#24382b` |
+| `tomato-600` | `#c8442c` | `#e8735a` |
+| `tomato-700` | `#a83722` | `#f29680` |
+
+Every pairing was measured in both palettes. The tightest in dark is an
+input edge on a hovered row at 3.75:1, against a 3:1 bar. The a11y suite
+runs its public pages in dark too, and `tests/e2e/themes.spec.ts` scans the
+signed-in screens in both. Clerk takes literal colours, so
+`src/integrations/clerk/appearance.ts` carries both palettes again.
+
+The choice is per device, under Appearance on `/household`: match the
+device, light or dark. A script in the document head applies it before
+the first paint, so a dark phone never flashes the light page.
 
 Contrast: `ink-900` on `paper-50` is about 15:1, `basil-700` on `paper-50`
 is about 7.4:1, and `paper-50` text on `basil-700` passes AA. Never signal

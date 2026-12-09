@@ -386,10 +386,8 @@ contrast (don't rely on green alone for state), keyboard navigable.
 
 **Later / Nice-to-Have:**
 
-1. **Recipe import from the web:** search/import recipes from external
-   sources (e.g. parsing schema.org/Recipe JSON-LD from a pasted URL is a
-   good first step; full search integration later). Design the recipe
-   model so imported recipes fit cleanly.
+1. **Recipe import from the web:** done for schema.org JSON-LD from a
+   pasted or shared link (see the README). Search is still to come.
 2. **Balanced meal plan suggestions:** suggest weekly plans that vary
    cuisine/protein/carb base (e.g. avoid 4 pasta dinners in a row). Tags
    on recipes are the foundation for this, so keep tags flexible.
@@ -397,7 +395,8 @@ contrast (don't rely on green alone for state), keyboard navigable.
 4. Recipe images (Convex file storage).
 5. Pantry tracking (subtract what you already have).
 6. User-configurable unit preference (imperial display mode).
-7. Dark mode, by swapping the token values the MVP already ships.
+7. ~~Dark mode~~ Done: the token values swap under `data-theme="dark"`.
+   See the design specification.
 
 ---
 
