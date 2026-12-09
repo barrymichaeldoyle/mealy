@@ -1,0 +1,72 @@
+name: Deploy check
+
+# Cloudflare Workers Builds deploys every push to main, Convex first and then
+# the site. Its result is a check run that sends no email when it goes red,
+# and a broken Convex deploy once went unseen for three months. This job
+# waits for that result and then calls the live site, so a failure lands in
+# the inbox of whoever pushed.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  checks: read
+  contents: read
+
+jobs:
+  production:
+    name: Production deploy and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SITE: https://mealy.barrymichaeldoyle.com
+      CONVEX_SITE: https://admired-rabbit-570.convex.site
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Wait for Workers Builds
+        run: |
+          # The check run only appears once the build has finished.
+          for _ in $(seq 1 100); do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+              --jq '[.check_runs[] | select(.app.slug == "cloudflare-workers-and-pages") | select(.status == "completed") | .conclusion][0] // empty')
+            if [ -n "$result" ]; then
+              echo "Workers Builds finished: $result"
+              if [ "$result" != "success" ]; then
+                echo "::error::Workers Builds reported $result. Production is still on an older commit."
+                exit 1
+              fi
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Workers Builds reported nothing for this commit within 25 minutes."
+          exit 1
+
+      - name: Site answers
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 "$SITE/")
+          echo "GET / -> $code"
+          test "$code" = 200
+
+      - name: MCP endpoint asks for a token
+        run: |
+          headers=$(curl -sS -D - -o /dev/null --retry 3 -X POST \
+            -H 'content-type: application/json' -d '{}' "$CONVEX_SITE/mcp")
+          echo "$headers" | head -1
+          echo "$headers" | grep -q '^HTTP/[0-9.]* 401'
+          echo "$headers" | grep -qi '^www-authenticate: Bearer resource_metadata='
+
+      - name: OAuth discovery still offers registration and PKCE
+        run: |
+          curl -sS --retry 3 "$CONVEX_SITE/.well-known/oauth-authorization-server" \
+            | jq -e '.registration_endpoint and (.code_challenge_methods_supported | index("S256"))'
+
+      - name: Deletion webhook refuses unsigned calls
+        run: |
+          # 400 means the secret is set and the handler is checking for Svix
+          # headers. 500 would mean CLERK_WEBHOOK_SECRET has gone missing.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 -X POST \
+            -d '{}' "$CONVEX_SITE/clerk-webhook")
+          echo "POST /clerk-webhook -> $code"
+          test "$code" = 400

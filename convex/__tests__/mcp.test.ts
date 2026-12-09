@@ -301,21 +301,21 @@ describe('OAuth discovery', () => {
   })
 })
 
-describe('someone who has never opened Mealy', () => {
-  /** A token for a user with no membership, as an OAuth sign-in can be. */
-  async function strangerToken(t: T) {
-    await t.run(async (ctx) => {
-      await ctx.db.insert('accessTokens', {
-        userId: 'user_stranger',
-        name: 'Grok',
-        hash: await hashAccessToken('mealy_pat_stranger'),
-        hint: 'nger',
-        createdAt: Date.now(),
-      })
+/** A token for a user with no membership, as an OAuth sign-in can be. */
+async function strangerToken(t: T) {
+  await t.run(async (ctx) => {
+    await ctx.db.insert('accessTokens', {
+      userId: 'user_stranger',
+      name: 'Grok',
+      hash: await hashAccessToken('mealy_pat_stranger'),
+      hint: 'nger',
+      createdAt: Date.now(),
     })
-    return 'mealy_pat_stranger'
-  }
+  })
+  return 'mealy_pat_stranger'
+}
 
+describe('someone who has never opened Mealy', () => {
   test('is told to open the app, by reads and writes alike', async () => {
     const t = setup()
     const token = await strangerToken(t)

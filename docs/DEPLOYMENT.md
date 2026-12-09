@@ -221,6 +221,31 @@ backend changes compatible with the currently deployed frontend, then retry
 the failed Cloudflare build. A frontend is never published after a failed
 Convex deployment.
 
+Workers Builds reports its result as a check run, and a red check run sends
+no email. Every Convex deploy failed from 10 September to 8 December 2026
+without anyone noticing. Two guards cover that now:
+
+- `.github/workflows/deploy-check.yml` waits for the Workers Builds result
+  on each push to main, then calls the live site, the MCP endpoint, OAuth
+  discovery and the deletion webhook. A failure there is a failed Actions
+  run, which GitHub emails to whoever pushed.
+- `convex/lib/__tests__/modulePaths.test.ts` fails the pre-commit hook on a
+  module path Convex would refuse, such as a file name with a hyphen. That
+  was the cause last time.
+
+### Checking dashboard settings
+
+Some settings live only in the Clerk dashboard and on Convex deployments,
+where no test can see them. This checks them on both instances:
+
+```bash
+pnpm check:clerk
+```
+
+It needs the Clerk CLI signed in and changes nothing. It prints whether each
+secret is set, never its value. Run it after touching anything in the Clerk
+dashboard, and when OAuth sign-in or account deletion misbehaves.
+
 ### Manual release
 
 Load the Clerk production keys, run the full check suite, then deploy:

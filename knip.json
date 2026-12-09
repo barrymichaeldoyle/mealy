@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreDependencies": ["wrangler"],
-  "ignore": ["public/sw.js", "shot.mjs"]
+  "ignore": ["public/sw.js", "shot.mjs"],
+  "ignoreBinaries": ["clerk"]
 }
