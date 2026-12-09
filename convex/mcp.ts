@@ -20,6 +20,7 @@ import {
 import { bearerToken, hashAccessToken, isAccessToken } from './lib/tokens'
 import { verifyClerkOAuthToken } from './lib/oauth'
 import { NO_HOUSEHOLD } from './lib/functions'
+import { importRecipe } from './lib/recipeImport'
 
 /*
  * Every tool runs as one person, through the same internal twin of the
@@ -118,6 +119,9 @@ const recipeFields = {
     items: text('One step.'),
     description: 'Method, one step per entry.',
   },
+  sourceUrl: text(
+    'The web page the recipe came from, if any. Shown as a link on the recipe.',
+  ),
 } satisfies Record<string, JsonSchema>
 const recipeRequired = ['title', 'servings', 'tags', 'ingredients', 'steps']
 
@@ -213,6 +217,42 @@ const TOOLS: Tool[] = [
     ]),
     annotations: { ...WRITE, idempotentHint: true },
     run: viaMutation(internal.recipes.updateForUser),
+  },
+  {
+    name: 'import_recipe_from_url',
+    title: 'Import recipe from a web page',
+    description:
+      'Read the recipe on a web page and save it to the household, with a link back to the page. Works with sites that publish schema.org Recipe data, which most large recipe sites do. Returns the saved recipe: show the person what was imported, since amounts are read from text and can be wrong, and fix it with update_recipe.',
+    inputSchema: object(
+      {
+        url: text('The recipe page, http or https.'),
+        servings: number(
+          'How many it serves. Only needed when the page does not say.',
+        ),
+      },
+      ['url'],
+    ),
+    annotations: { ...WRITE, openWorldHint: true },
+    run: async (ctx, userId, input) => {
+      const imported = await importRecipe(String(input['url'] ?? ''))
+      const given = input['servings']
+      const servings =
+        imported.servings ?? (typeof given === 'number' ? given : undefined)
+      if (servings === undefined) {
+        throw new ConvexError(
+          'The page does not say how many it serves. Ask the person and call again with servings.',
+        )
+      }
+      const id = await ctx.runMutation(internal.recipes.createForUser, {
+        ...imported,
+        servings,
+        actingUserId: userId,
+      })
+      return await ctx.runQuery(internal.recipes.getForUser, {
+        id,
+        actingUserId: userId,
+      })
+    },
   },
   {
     name: 'delete_recipe',

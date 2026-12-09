@@ -318,6 +318,24 @@ If you have a deployment holding data written before households existed,
 `convex/migrations.ts` backfills it. The steps are in the comment at the
 top of that file.
 
+## Importing recipes
+
+Paste a recipe page's link at the top of the new-recipe form and Mealy fills
+the form in from it. It reads the schema.org Recipe data most large recipe
+sites publish for search engines (`convex/lib/recipeImport.ts`), then splits
+each ingredient line into amount, unit, name and note
+(`convex/lib/ingredientLine.ts`). Nothing is saved until you press Save, and
+the recipe keeps a link back to the page.
+
+On Android, sharing a page to the installed app does the same, through
+`share_target` in the web app manifest.
+
+It does not scrape pages without that data, and it does not pretend to be a
+browser for sites that turn automated readers away. Amounts are read from
+text, so "2 cups minus 2 tablespoons flour" comes out wrong and needs fixing
+by hand. The page is fetched from Convex, never from a private address, and
+redirects are checked hop by hop.
+
 ## AI assistants
 
 `/mcp` on the Convex site URL is an MCP server, so Grok, Claude, ChatGPT and

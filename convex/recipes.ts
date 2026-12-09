@@ -14,6 +14,7 @@ const recipeFields = {
   tags: v.array(v.string()),
   ingredients: v.array(ingredientValidator),
   steps: v.array(v.string()),
+  sourceUrl: v.optional(v.string()),
 }
 
 export const { public: list, forUser: listForUser } = householdQuery({

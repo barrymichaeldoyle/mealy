@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
 import { api, internal } from '../_generated/api'
 import schema from '../schema'
@@ -337,5 +337,82 @@ describe('someone who has never opened Mealy', () => {
       async (ctx) => await ctx.db.query('households').collect(),
     )
     expect(households).toEqual([])
+  })
+})
+
+describe('importing a recipe from a web page', () => {
+  const PAGE_URL = 'https://recipes.example/bobotie'
+  const PAGE = `<html><head><script type="application/ld+json">${JSON.stringify(
+    {
+      '@type': 'Recipe',
+      name: 'Bobotie',
+      recipeYield: '6',
+      recipeIngredient: ['1 kg beef mince', '2 onions, chopped'],
+      recipeInstructions: [{ '@type': 'HowToStep', text: 'Brown it.' }],
+    },
+  )}</script></head></html>`
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function servePage(body: string) {
+    vi.stubGlobal('fetch', async (url: string) => {
+      expect(url).toBe(PAGE_URL)
+      return new Response(body, { headers: { 'content-type': 'text/html' } })
+    })
+  }
+
+  test('saves it to the caller’s household with a link back', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    servePage(PAGE)
+
+    const result = await call(t, token, 'import_recipe_from_url', {
+      url: PAGE_URL,
+    })
+    expect(result.value).toMatchObject({
+      title: 'Bobotie',
+      servings: 6,
+      sourceUrl: PAGE_URL,
+      ingredients: [
+        { name: 'beef mince', quantity: 1, unit: 'kg' },
+        { name: 'onions', quantity: 2, unit: 'item', note: 'chopped' },
+      ],
+      steps: ['Brown it.'],
+    })
+
+    const listed = await t.withIdentity(BARRY).query(api.recipes.list, {})
+    expect(listed.map((recipe) => recipe.title)).toEqual(['Bobotie'])
+  })
+
+  test('asks for servings when the page does not say', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    servePage(PAGE.replace('"recipeYield":"6",', ''))
+
+    const refused = await call(t, token, 'import_recipe_from_url', {
+      url: PAGE_URL,
+    })
+    expect(refused).toEqual({ error: expect.stringContaining('servings') })
+
+    const saved = await call(t, token, 'import_recipe_from_url', {
+      url: PAGE_URL,
+      servings: 4,
+    })
+    expect(saved.value).toMatchObject({ title: 'Bobotie', servings: 4 })
+  })
+
+  test('refuses a private address without fetching it', async () => {
+    const t = setup()
+    const token = await tokenFor(t, BARRY)
+    const fetched = vi.fn<() => Promise<Response>>()
+    vi.stubGlobal('fetch', fetched)
+
+    const result = await call(t, token, 'import_recipe_from_url', {
+      url: 'http://169.254.169.254/latest/meta-data',
+    })
+    expect(result).toEqual({ error: expect.stringContaining('private') })
+    expect(fetched).not.toHaveBeenCalled()
   })
 })

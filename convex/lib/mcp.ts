@@ -36,7 +36,8 @@ export type ToolDefinition = {
     readOnlyHint: boolean
     destructiveHint?: boolean
     idempotentHint?: boolean
-    openWorldHint: false
+    /** True only for a tool that reaches outside Mealy, such as an import. */
+    openWorldHint: boolean
   }
 }
 

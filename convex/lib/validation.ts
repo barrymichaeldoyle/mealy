@@ -18,6 +18,7 @@ export type RecipeInput = {
   tags: string[]
   ingredients: IngredientInput[]
   steps: string[]
+  sourceUrl?: string | undefined
 }
 
 function assert(condition: boolean, message: string): asserts condition {
@@ -82,6 +83,12 @@ export function validateRecipe(input: RecipeInput): ValidatedRecipe {
     }
   }
 
+  const sourceUrl = input.sourceUrl?.trim() || undefined
+  if (sourceUrl !== undefined) {
+    assert(sourceUrl.length <= 2000, 'Source link is too long')
+    assert(/^https?:\/\/[^\s]+$/i.test(sourceUrl), 'Source must be a web link')
+  }
+
   return defined({
     title,
     description: input.description?.trim() || undefined,
@@ -95,6 +102,7 @@ export function validateRecipe(input: RecipeInput): ValidatedRecipe {
     ],
     ingredients,
     steps: input.steps.map((step) => step.trim()).filter(Boolean),
+    sourceUrl,
   })
 }
 

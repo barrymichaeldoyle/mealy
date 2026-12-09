@@ -36,6 +36,7 @@ export type RecipeDraft = {
   tags: string
   ingredients: IngredientDraft[]
   steps: { key: string; text: string }[]
+  sourceUrl: string
 }
 
 export type RecipePayload = {
@@ -52,6 +53,7 @@ export type RecipePayload = {
     note?: string | undefined
   }>[]
   steps: string[]
+  sourceUrl?: string | undefined
 }
 
 let keySeed = 0
@@ -80,6 +82,46 @@ export function emptyRecipeDraft(): RecipeDraft {
     tags: '',
     ingredients: [],
     steps: [emptyStep()],
+    sourceUrl: '',
+  }
+}
+
+/** A saved or imported recipe, as the form edits it. */
+export function recipeToDraft(recipe: {
+  title: string
+  description?: string | undefined
+  servings?: number | undefined
+  prepTimeMinutes?: number | undefined
+  cookTimeMinutes?: number | undefined
+  tags: string[]
+  ingredients: {
+    name: string
+    quantity?: number | undefined
+    unit: Unit
+    note?: string | undefined
+  }[]
+  steps: string[]
+  sourceUrl?: string | undefined
+}): RecipeDraft {
+  return {
+    title: recipe.title,
+    description: recipe.description ?? '',
+    servings: recipe.servings?.toString() ?? '',
+    prepTimeMinutes: recipe.prepTimeMinutes?.toString() ?? '',
+    cookTimeMinutes: recipe.cookTimeMinutes?.toString() ?? '',
+    tags: recipe.tags.join(', '),
+    ingredients: recipe.ingredients.map((ingredient) => ({
+      key: nextKey(),
+      name: ingredient.name,
+      quantity: ingredient.quantity?.toString() ?? '',
+      unit: ingredient.unit,
+      note: ingredient.note ?? '',
+    })),
+    steps:
+      recipe.steps.length > 0
+        ? recipe.steps.map((text) => ({ key: nextKey(), text }))
+        : [emptyStep()],
+    sourceUrl: recipe.sourceUrl ?? '',
   }
 }
 
@@ -138,6 +180,11 @@ function draftToPayload(draft: RecipeDraft): {
     errors.form = 'Quantities must be greater than zero'
   }
 
+  const sourceUrl = draft.sourceUrl.trim()
+  if (sourceUrl && !/^https?:\/\/\S+$/i.test(sourceUrl)) {
+    errors.form = 'The source needs to be a web link starting with https://'
+  }
+
   if (Object.keys(errors).length > 0) {
     return { errors }
   }
@@ -156,6 +203,7 @@ function draftToPayload(draft: RecipeDraft): {
         .filter(Boolean),
       ingredients,
       steps: draft.steps.map((step) => step.text.trim()).filter(Boolean),
+      sourceUrl: sourceUrl || undefined,
     },
   }
 }
@@ -522,6 +570,20 @@ export function RecipeForm({
               value={draft.tags}
               onChange={(event) => patch({ tags: event.target.value })}
               placeholder="mince, comfort food"
+              autoComplete="off"
+            />
+          )}
+        </Field>
+
+        <Field label="Source" hint="Optional, the page it came from.">
+          {(id) => (
+            <Input
+              id={id}
+              type="url"
+              inputMode="url"
+              value={draft.sourceUrl}
+              onChange={(event) => patch({ sourceUrl: event.target.value })}
+              placeholder="https://"
               autoComplete="off"
             />
           )}

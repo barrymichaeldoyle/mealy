@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useMutation, useQuery } from 'convex/react'
+import { useAction, useMutation, useQuery } from 'convex/react'
 import { useAuth } from '@clerk/tanstack-react-start'
 import { api } from '../../convex/_generated/api'
 import {
@@ -92,4 +92,9 @@ export function useUpdateRecipe() {
 
 export function useDeleteRecipe() {
   return useMutation(api.recipes.remove)
+}
+
+/** Reads the recipe on a web page into a draft. Saves nothing. */
+export function useImportRecipe() {
+  return useAction(api.recipeImport.fromUrl)
 }

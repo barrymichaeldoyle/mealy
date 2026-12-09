@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { FileQuestion } from 'lucide-react'
 import { AppHeader } from '../../../components/app-header'
-import { RecipeForm, type RecipeDraft } from '../../../components/recipe-form'
+import { RecipeForm, recipeToDraft } from '../../../components/recipe-form'
 import { SkeletonList } from '../../../components/ui/skeleton'
 import { EmptyState } from '../../../components/ui/empty-state'
 import { useRecipe, useUpdateRecipe } from '../../../hooks/use-recipes'
@@ -40,22 +40,7 @@ function EditRecipe() {
     )
   }
 
-  const initial: RecipeDraft = {
-    title: recipe.title,
-    description: recipe.description ?? '',
-    servings: String(recipe.servings),
-    prepTimeMinutes: recipe.prepTimeMinutes?.toString() ?? '',
-    cookTimeMinutes: recipe.cookTimeMinutes?.toString() ?? '',
-    tags: recipe.tags.join(', '),
-    ingredients: recipe.ingredients.map((ingredient, index) => ({
-      key: `i${index}`,
-      name: ingredient.name,
-      quantity: ingredient.quantity?.toString() ?? '',
-      unit: ingredient.unit,
-      note: ingredient.note ?? '',
-    })),
-    steps: recipe.steps.map((text, index) => ({ key: `s${index}`, text })),
-  }
+  const initial = recipeToDraft(recipe)
 
   return (
     <>

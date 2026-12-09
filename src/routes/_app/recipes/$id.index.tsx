@@ -119,6 +119,7 @@ function RecipeDetail() {
             <p className="mt-1 text-meta font-medium text-ink-400 tabular-nums">
               {meta}
             </p>
+            {recipe.sourceUrl && <SourceLine url={recipe.sourceUrl} />}
           </div>
           {online && (
             <Link
@@ -394,4 +395,27 @@ function plannedDescription(
   return `${base} It is planned for ${listed}, and ${
     days.length === 1 ? 'that meal goes' : 'those meals go'
   } with it.`
+}
+
+/** Where an imported recipe came from, as a quiet note under the title. */
+function SourceLine({ url }: { url: string }) {
+  let host = url
+  try {
+    host = new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    // Show the stored text as it is.
+  }
+  return (
+    <p className="mt-1 text-meta text-ink-400">
+      From{' '}
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="underline underline-offset-2 hover:text-ink-600"
+      >
+        {host}
+      </a>
+    </p>
+  )
 }

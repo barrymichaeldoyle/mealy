@@ -117,6 +117,8 @@ export default defineSchema({
     tags: v.array(v.string()),
     ingredients: v.array(ingredientValidator),
     steps: v.array(v.string()),
+    /** The page a recipe was imported from, shown as a link under the title. */
+    sourceUrl: v.optional(v.string()),
   }).index('by_household', ['householdId']),
 
   plannedMeals: defineTable({
