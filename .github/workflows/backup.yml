@@ -1,0 +1,76 @@
+name: Back up production
+
+# A nightly export of the production database, checked and then encrypted
+# before it leaves the runner. The repository is public, so the artifact is
+# readable by anyone: only the age key kept off GitHub can open it. How to
+# restore, and how to rehearse a restore, is under "Backups" in
+# docs/DEPLOYMENT.md.
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+env:
+  AGE_VERSION: v1.4.0
+  AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+
+jobs:
+  backup:
+    name: Export, check and encrypt
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Pinned by checksum. Ubuntu's packaged age is too old to encrypt to
+      # the post-quantum key in .github/backup-recipient.txt.
+      - name: Install age
+        run: |
+          curl -sSLo age.tar.gz "https://github.com/FiloSottile/age/releases/download/${AGE_VERSION}/age-${AGE_VERSION}-linux-amd64.tar.gz"
+          echo "${AGE_SHA256}  age.tar.gz" | sha256sum --check
+          tar xzf age.tar.gz
+          echo "$PWD/age" >> "$GITHUB_PATH"
+
+      - name: Export
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_BACKUP_DEPLOY_KEY }}
+        run: |
+          mkdir -m 700 "$RUNNER_TEMP/backup"
+          pnpm exec convex export --path "$RUNNER_TEMP/backup/snapshot.zip"
+
+      - name: Check it is whole
+        run: |
+          unzip -q "$RUNNER_TEMP/backup/snapshot.zip" -d "$RUNNER_TEMP/backup/unzipped"
+          node scripts/check-backup.ts "$RUNNER_TEMP/backup/unzipped"
+
+      - name: Encrypt
+        run: |
+          name="mealy-$(date -u +%Y-%m-%dT%H%MZ).zip.age"
+          age --encrypt -R .github/backup-recipient.txt \
+            -o "$RUNNER_TEMP/$name" "$RUNNER_TEMP/backup/snapshot.zip"
+          rm -rf "$RUNNER_TEMP/backup"
+          echo "BACKUP_FILE=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: production-backup
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error

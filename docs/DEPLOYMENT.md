@@ -277,3 +277,76 @@ Check these paths on a phone-sized viewport and a desktop browser:
 
 Keep the development and production accounts visibly different while testing.
 Production starts with an empty Convex database.
+
+## Backups
+
+`.github/workflows/backup.yml` exports the production database every night
+at 02:17 UTC, and on demand from the Actions tab. It checks the export
+before keeping it (`scripts/check-backup.ts`): every kitchen table must be
+there, there must be at least one household, and every line must be a
+document. A failed check fails the run, and GitHub emails you about it.
+
+The export is encrypted with [age](https://age-encryption.org) to the key
+in `.github/backup-recipient.txt`, then kept as a run artifact for 30 days.
+The repository is public, so anyone can download those files. Only the
+private key opens them. It lives in `~/.config/mealy/backup-age-key.txt` on
+the machine that made it and belongs in a password manager too: **without
+it, every backup is useless**. File storage is not included, because Mealy
+stores no files.
+
+The export uses a production deploy key held in the GitHub secret
+`CONVEX_BACKUP_DEPLOY_KEY`. It was made with
+`npx convex deployment token create github-backup --prod`. Delete it in the
+Convex dashboard and make a new one if it ever leaks.
+
+So a lost day is the most a restore can lose: anything written after the
+latest backup is gone. Deleted accounts sit in old backups until they roll
+off, which the privacy policy says.
+
+### Getting a backup out
+
+```bash
+gh run download <run id> -n production-backup -D ~/mealy-restore
+age -d -i ~/.config/mealy/backup-age-key.txt \
+  -o ~/mealy-restore/snapshot.zip ~/mealy-restore/mealy-*.zip.age
+```
+
+Keep it out of the repository. It is real people's data.
+
+### Rehearsing a restore
+
+A backup nobody has restored is a guess. Rehearse into a throwaway
+deployment, never production. The first drill, on 9 December 2026, brought
+back all 54 documents unchanged.
+
+```bash
+npx convex deployment create restore-drill --type dev --expiration "in 1 day"
+npx convex deployment token create drill --deployment <its name> \
+  --save-env /private/tmp/drill.env
+export CONVEX_DEPLOY_KEY='<the key from that file>'
+npx convex env set CLERK_JWT_ISSUER_DOMAIN <the dev issuer>
+npx convex deploy -y
+npx convex import --replace-all -y ~/mealy-restore/snapshot.zip
+npx convex export --path ~/mealy-restore/restored.zip
+unzip -q ~/mealy-restore/snapshot.zip -d ~/mealy-restore/a
+unzip -q ~/mealy-restore/restored.zip -d ~/mealy-restore/b
+node scripts/check-backup.ts ~/mealy-restore/a --same-as ~/mealy-restore/b
+```
+
+The last line must say the restored data matches. A restore that succeeds
+and lands no rows is a failed drill. The deployment deletes itself after a
+day. Remove `~/mealy-restore` and the drill key file when done.
+
+### Restoring production
+
+Only for a real loss, and only after a rehearsal with the same file:
+
+```bash
+npx convex import --replace-all --prod ~/mealy-restore/snapshot.zip
+```
+
+This replaces every table. Anything written since the backup was taken,
+including new accounts, is lost. Clerk
+accounts are not in the backup, so a person who deleted their Clerk account
+after the backup comes back as a kitchen nobody can sign in to. Delete
+those by hand.

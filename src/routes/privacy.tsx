@@ -198,6 +198,12 @@ const SECTIONS: LegalSection[] = [
             for hosting and delivery. Global network.
           </>,
           <>
+            <strong className="font-medium text-ink-900">GitHub</strong>, which
+            keeps the nightly database backups for 30 days. They are encrypted
+            before they leave our hands, and GitHub has no key to read them.
+            United States.
+          </>,
+          <>
             <strong className="font-medium text-ink-900">Google</strong>, only
             if you choose to sign in with Google.
           </>,
@@ -253,11 +259,11 @@ const SECTIONS: LegalSection[] = [
             You can delete your whole account yourself, from the account menu on
             the Household screen. It removes your account, your household
             membership and any household that only you belong to, straight away
-            rather than on a request queue. Provider backups may hold a copy for
-            a short period afterwards before they roll off. Content you created
-            in a household you share with other people stays with that
-            household. Your kitchen’s links and stars go with it, and copies a
-            linked kitchen made of your recipes stay with them.
+            rather than on a request queue. Backups still hold a copy for up to
+            30 days afterwards, until they roll off. Content you created in a
+            household you share with other people stays with that household.
+            Your kitchen’s links and stars go with it, and copies a linked
+            kitchen made of your recipes stay with them.
           </>
         ),
       },

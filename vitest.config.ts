@@ -7,7 +7,11 @@ export default defineConfig({
         test: {
           name: 'unit',
           environment: 'node',
-          include: ['convex/lib/__tests__/**/*.test.ts', 'src/**/*.test.ts'],
+          include: [
+            'convex/lib/__tests__/**/*.test.ts',
+            'scripts/**/*.test.ts',
+            'src/**/*.test.ts',
+          ],
         },
       },
       {
