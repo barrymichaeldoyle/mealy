@@ -9,6 +9,7 @@
  */
 
 import type * as accessTokens from "../accessTokens.js";
+import type * as explore from "../explore.js";
 import type * as households from "../households.js";
 import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -22,11 +23,13 @@ import type * as lib_oauth from "../lib/oauth.js";
 import type * as lib_optional from "../lib/optional.js";
 import type * as lib_recipeImport from "../lib/recipeImport.js";
 import type * as lib_seed from "../lib/seed.js";
+import type * as lib_sharing from "../lib/sharing.js";
 import type * as lib_shops from "../lib/shops.js";
 import type * as lib_svix from "../lib/svix.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_units from "../lib/units.js";
 import type * as lib_validation from "../lib/validation.js";
+import type * as links from "../links.js";
 import type * as lists from "../lists.js";
 import type * as mcp from "../mcp.js";
 import type * as migrations from "../migrations.js";
@@ -43,6 +46,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   accessTokens: typeof accessTokens;
+  explore: typeof explore;
   households: typeof households;
   http: typeof http;
   "lib/auth": typeof lib_auth;
@@ -56,11 +60,13 @@ declare const fullApi: ApiFromModules<{
   "lib/optional": typeof lib_optional;
   "lib/recipeImport": typeof lib_recipeImport;
   "lib/seed": typeof lib_seed;
+  "lib/sharing": typeof lib_sharing;
   "lib/shops": typeof lib_shops;
   "lib/svix": typeof lib_svix;
   "lib/tokens": typeof lib_tokens;
   "lib/units": typeof lib_units;
   "lib/validation": typeof lib_validation;
+  links: typeof links;
   lists: typeof lists;
   mcp: typeof mcp;
   migrations: typeof migrations;

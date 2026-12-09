@@ -27,6 +27,7 @@ const screens = [
   { name: 'plan', path: '/plan', ready: 'Plan' },
   { name: 'lists', path: '/lists', ready: 'Lists' },
   { name: 'household', path: '/household', ready: 'Appearance' },
+  { name: 'explore', path: '/explore', ready: 'No linked kitchens yet' },
 ]
 
 async function answerSetupIfAsked(page: Page) {

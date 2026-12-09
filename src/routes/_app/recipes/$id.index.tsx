@@ -1,18 +1,14 @@
-import { useState } from 'react'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { CalendarPlus, FileQuestion, Minus, Pencil, Plus } from 'lucide-react'
+import { CalendarPlus, FileQuestion, Pencil, Plus } from 'lucide-react'
 import { AppHeader } from '../../../components/app-header'
-import { Card } from '../../../components/ui/card'
-import { Chip } from '../../../components/ui/chip'
 import { EmptyState } from '../../../components/ui/empty-state'
-import { ListRow, ListRows } from '../../../components/ui/list-row'
 import { SkeletonList } from '../../../components/ui/skeleton'
 import { buttonClass } from '../../../components/ui/button'
 import { ConfirmButton } from '../../../components/ui/confirm-button'
 import { useDeleteRecipe, useRecipe } from '../../../hooks/use-recipes'
-import { formatEquivalent, formatRecipeQuantity } from '../../../lib/units'
+import { useAttribution, useSetVisibility } from '../../../hooks/use-sharing'
+import { RecipeView } from '../../../components/recipe-view'
 import { cn } from '../../../lib/cn'
-import { useChosenUnits } from '../../../hooks/use-household'
 import { usePlannedDatesForRecipe } from '../../../hooks/use-plan'
 import { weekdayLongLabel, type IsoDate } from '../../../lib/dates'
 import { useOnlineStatus } from '../../../hooks/use-online-status'
@@ -48,8 +44,6 @@ function RecipeDetail() {
   const navigate = useNavigate()
   const recipe = useRecipe(id as Id<'recipes'>)
   const deleteRecipe = useDeleteRecipe()
-  const chosenUnits = useChosenUnits()
-  const [servings, setServings] = useState<number | null>(null)
   const online = useOnlineStatus()
   // Cook mode: the screen stays on while a recipe is open.
   useWakeLock(recipe !== undefined && recipe !== null)
@@ -86,201 +80,86 @@ function RecipeDetail() {
     )
   }
 
-  const totalTime =
-    (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0)
-  const meta = [
-    recipe.prepTimeMinutes ? `prep ${recipe.prepTimeMinutes} min` : null,
-    recipe.cookTimeMinutes ? `cook ${recipe.cookTimeMinutes} min` : null,
-    totalTime > 0 ? `${totalTime} min total` : null,
-    `written for ${recipe.servings}`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
-  const cooking = servings ?? search.servings ?? recipe.servings
-  const scale = cooking / recipe.servings
-
   return (
     <>
       <AppHeader />
-      {/*
-       * Cook mode: this page gets read from a metre away with floury hands,
-       * so the type runs a size up and the method column is capped at about
-       * 34ch. It should feel like a page, not a form.
-       */}
       <main className="mx-auto max-w-3xl px-4 pt-4 pb-nav">
         {search.created && <JustSaved recipeId={recipe._id} />}
-
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="font-serif text-display font-semibold text-ink-900">
-              {recipe.title}
-            </h1>
-            <p className="mt-1 text-meta font-medium text-ink-400 tabular-nums">
-              {meta}
-            </p>
-            {recipe.sourceUrl && <SourceLine url={recipe.sourceUrl} />}
-          </div>
-          {online && (
-            <Link
-              to="/recipes/$id/edit"
-              params={{ id: recipe._id }}
-              className={buttonClass('secondary', 'md', 'mt-1 shrink-0')}
-            >
-              <Pencil className="size-4" aria-hidden="true" />
-              Edit
-            </Link>
-          )}
-        </div>
-
-        {!online && (
-          <output className="mt-4 block rounded-card border border-line bg-paper-100 px-4 py-3 text-meta font-medium text-ink-600">
-            Offline. This is your saved copy, so you can read and cook from it.
-            Editing needs a connection.
-          </output>
+        <RecipeView
+          recipe={recipe}
+          initialServings={search.servings}
+          aside={
+            online && (
+              <Link
+                to="/recipes/$id/edit"
+                params={{ id: recipe._id }}
+                className={buttonClass('secondary', 'md', 'mt-1 shrink-0')}
+              >
+                <Pencil className="size-4" aria-hidden="true" />
+                Edit
+              </Link>
+            )
+          }
+          byline={
+            <>
+              <CopiedFromLine recipeId={recipe._id} />
+              {recipe.sourceUrl && <SourceLine url={recipe.sourceUrl} />}
+              <SharingCounts recipe={recipe} />
+            </>
+          }
+          notice={
+            !online && (
+              <output className="mt-4 block rounded-card border border-line bg-paper-100 px-4 py-3 text-meta font-medium text-ink-600">
+                Offline. This is your saved copy, so you can read and cook from
+                it. Editing needs a connection.
+              </output>
+            )
+          }
+          actions={
+            /*
+             * What a recipe is for, next to what ends it. Delete used to be
+             * the only thing you could do from the bottom of this page.
+             */
+            <>
+              {online && (
+                <Link
+                  to="/plan"
+                  search={{ add: recipe._id }}
+                  className={buttonClass('secondary', 'md')}
+                >
+                  <CalendarPlus className="size-4" aria-hidden="true" />
+                  Add to the plan
+                </Link>
+              )}
+              <ConfirmButton
+                disabled={!online}
+                title="Delete this recipe?"
+                description={plannedDescription(recipe.title, plannedDates)}
+                confirmLabel="Delete recipe"
+                onConfirm={async () => {
+                  /*
+                   * Leave first. Deleting while still on this route makes
+                   * the detail query return null, which swaps this screen
+                   * for the "isn't here" empty state and tears down the
+                   * confirm sheet before navigate can run, so you stay
+                   * stuck there. Replace so Back cannot reopen the dead URL.
+                   */
+                  const recipeId = recipe._id
+                  await navigate({ to: '/recipes', replace: true })
+                  await deleteRecipe({ id: recipeId })
+                }}
+              >
+                Delete recipe
+              </ConfirmButton>
+            </>
+          }
+        />
+        {online && (
+          <VisibilityControl
+            recipeId={recipe._id}
+            visibility={recipe.visibility ?? 'linked'}
+          />
         )}
-
-        {recipe.description && (
-          <p className="mt-3 max-w-[34ch] text-cook text-ink-600">
-            {recipe.description}
-          </p>
-        )}
-
-        {recipe.tags.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {recipe.tags.map((tag) => (
-              <li key={tag}>
-                <Chip>{tag}</Chip>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <section aria-labelledby="ingredients" className="mt-8">
-          <div className="flex items-center justify-between gap-3">
-            <h2
-              id="ingredients"
-              className="font-serif text-title font-medium text-ink-900"
-            >
-              Ingredients
-            </h2>
-            <ServingsStepper
-              value={cooking}
-              onChange={(next) => setServings(next)}
-            />
-          </div>
-          {scale !== 1 && (
-            <p className="mt-2 text-meta text-ink-400">
-              Scaled from {recipe.servings}.
-            </p>
-          )}
-          <Card className="mt-3 overflow-hidden">
-            {recipe.ingredients.length === 0 ? (
-              <p className="px-4 py-4 text-body text-ink-400">
-                No ingredients listed.
-              </p>
-            ) : (
-              <ListRows>
-                {recipe.ingredients.map((ingredient, index) => {
-                  const quantity =
-                    ingredient.quantity === undefined
-                      ? undefined
-                      : ingredient.quantity * scale
-                  const equivalent = formatEquivalent(
-                    quantity,
-                    ingredient.unit,
-                    chosenUnits,
-                  )
-                  return (
-                    <ListRow key={index} className="justify-between">
-                      <span className="text-cook text-ink-900">
-                        {ingredient.name}
-                        {ingredient.note && (
-                          <span className="text-ink-400">
-                            , {ingredient.note}
-                          </span>
-                        )}
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block text-cook font-semibold text-ink-600 tabular-nums">
-                          {formatRecipeQuantity(quantity, ingredient.unit)}
-                        </span>
-                        {equivalent && (
-                          <span className="block text-meta text-ink-400 tabular-nums">
-                            {equivalent}
-                          </span>
-                        )}
-                      </span>
-                    </ListRow>
-                  )
-                })}
-              </ListRows>
-            )}
-          </Card>
-        </section>
-
-        <section aria-labelledby="method" className="mt-10">
-          <h2
-            id="method"
-            className="font-serif text-title font-medium text-ink-900"
-          >
-            Method
-          </h2>
-          {recipe.steps.length === 0 ? (
-            <p className="mt-3 text-body text-ink-400">No steps listed.</p>
-          ) : (
-            <ol className="mt-4 space-y-6">
-              {recipe.steps.map((step, index) => (
-                <li key={index} className="flex gap-4">
-                  <span
-                    className="shrink-0 text-title font-semibold text-basil-700 tabular-nums"
-                    aria-hidden="true"
-                  >
-                    {index + 1}
-                  </span>
-                  <p className="max-w-[34ch] text-cook text-ink-900">{step}</p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-
-        {/*
-         * What a recipe is for, next to what ends it. Delete used to be the
-         * only thing you could do from the bottom of this page.
-         */}
-        <div className="mt-12 flex flex-wrap gap-3">
-          {online && (
-            <Link
-              to="/plan"
-              search={{ add: recipe._id }}
-              className={buttonClass('secondary', 'md')}
-            >
-              <CalendarPlus className="size-4" aria-hidden="true" />
-              Add to the plan
-            </Link>
-          )}
-          <ConfirmButton
-            disabled={!online}
-            title="Delete this recipe?"
-            description={plannedDescription(recipe.title, plannedDates)}
-            confirmLabel="Delete recipe"
-            onConfirm={async () => {
-              /*
-               * Leave first. Deleting while still on this route makes the
-               * detail query return null, which swaps this screen for the
-               * "isn't here" empty state and tears down the confirm sheet
-               * before navigate can run, so you stay stuck there. Replace
-               * so Back cannot reopen the dead URL.
-               */
-              const recipeId = recipe._id
-              await navigate({ to: '/recipes', replace: true })
-              await deleteRecipe({ id: recipeId })
-            }}
-          >
-            Delete recipe
-          </ConfirmButton>
-        </div>
       </main>
     </>
   )
@@ -321,56 +200,6 @@ function JustSaved({ recipeId }: { recipeId: Id<'recipes'> }) {
         </Link>
       </div>
     </output>
-  )
-}
-
-/**
- * How many you are cooking for right now, which is not always what the
- * recipe was written for. Scaling lives here rather than in the recipe
- * because it changes per meal, and the plan already tracks it per meal.
- */
-function ServingsStepper({
-  value,
-  onChange,
-}: {
-  value: number
-  onChange: (next: number) => void
-}) {
-  const step = cn(
-    'flex size-11 items-center justify-center rounded-btn text-ink-600',
-    'transition-colors duration-150 ease-out hover:bg-paper-200',
-    'disabled:opacity-40 disabled:hover:bg-transparent',
-    'focus-visible:outline-2 focus-visible:-outline-offset-2',
-    'focus-visible:outline-basil-700',
-  )
-  return (
-    <div className="flex shrink-0 items-center rounded-btn border border-line bg-paper-50">
-      <button
-        type="button"
-        aria-label="Cook for fewer"
-        disabled={value <= 1}
-        onClick={() => onChange(value - 1)}
-        className={step}
-      >
-        <Minus className="size-4" aria-hidden="true" />
-      </button>
-      {/*
-       * The number needs saying out loud, since the buttons beside it only
-       * say which way they go.
-       */}
-      <span className="px-1 text-meta font-semibold text-ink-900 tabular-nums">
-        serves <span className="text-body">{value}</span>
-      </span>
-      <button
-        type="button"
-        aria-label="Cook for more"
-        disabled={value >= 100}
-        onClick={() => onChange(value + 1)}
-        className={step}
-      >
-        <Plus className="size-4" aria-hidden="true" />
-      </button>
-    </div>
   )
 }
 
@@ -417,5 +246,125 @@ function SourceLine({ url }: { url: string }) {
         {host}
       </a>
     </p>
+  )
+}
+
+/**
+ * "From Sipho's kitchen" on a copy. A link through to the source while you
+ * can still read it, plain text once you cannot, and gone with the source.
+ */
+function CopiedFromLine({ recipeId }: { recipeId: Id<'recipes'> }) {
+  const attribution = useAttribution(recipeId)
+  if (!attribution) {
+    return null
+  }
+  const label = `From ${attribution.householdName}`
+  return (
+    <p className="mt-1 text-meta text-ink-400">
+      {attribution.readable ? (
+        <Link
+          to="/explore/recipes/$id"
+          params={{ id: attribution.sourceRecipeId }}
+          className="underline underline-offset-2 hover:text-ink-600"
+        >
+          {label}
+        </Link>
+      ) : (
+        label
+      )}
+    </p>
+  )
+}
+
+/** Shown only where it means something: never a zero. */
+function SharingCounts({
+  recipe,
+}: {
+  recipe: { starCount?: number; copyCount?: number }
+}) {
+  const parts = [
+    recipe.copyCount
+      ? `Copied ${recipe.copyCount === 1 ? 'once' : `${recipe.copyCount} times`}`
+      : null,
+    recipe.starCount
+      ? `starred by ${recipe.starCount} ${recipe.starCount === 1 ? 'kitchen' : 'kitchens'}`
+      : null,
+  ].filter(Boolean)
+  if (parts.length === 0) {
+    return null
+  }
+  const text = parts.join(', ')
+  return (
+    <p className="mt-1 text-meta text-ink-400">
+      {text.charAt(0).toUpperCase() + text.slice(1)}
+    </p>
+  )
+}
+
+const VISIBILITY_OPTIONS = [
+  {
+    value: 'linked',
+    label: 'Linked kitchens',
+    hint: 'Kitchens you have linked with can read and copy it.',
+  },
+  {
+    value: 'household',
+    label: 'Only this kitchen',
+    hint: 'Nobody outside your kitchen sees it.',
+  },
+] as const
+
+/**
+ * Who can read this recipe. A quiet control at the foot of the page, not a
+ * badge on every card: with no links, both options behave the same.
+ */
+function VisibilityControl({
+  recipeId,
+  visibility,
+}: {
+  recipeId: Id<'recipes'>
+  visibility: 'household' | 'linked'
+}) {
+  const setVisibility = useSetVisibility()
+  return (
+    <fieldset className="mt-10 border-t border-paper-200 pt-6">
+      <legend className="sr-only">Who can see this recipe</legend>
+      <p aria-hidden="true" className="text-meta font-semibold text-ink-600">
+        Who can see this recipe
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {VISIBILITY_OPTIONS.map((option) => {
+          const checked = visibility === option.value
+          return (
+            <label
+              key={option.value}
+              className={cn(
+                'flex min-h-[44px] cursor-pointer items-center gap-2',
+                'rounded-card border px-3',
+                'transition-colors duration-150 ease-out',
+                checked
+                  ? 'border-basil-700 bg-basil-100/40'
+                  : 'border-line bg-paper-50 hover:bg-paper-100',
+              )}
+            >
+              <input
+                type="radio"
+                name="visibility"
+                value={option.value}
+                checked={checked}
+                onChange={() =>
+                  void setVisibility({ id: recipeId, visibility: option.value })
+                }
+                className="size-4 accent-basil-700"
+              />
+              <span className="text-body text-ink-900">{option.label}</span>
+            </label>
+          )
+        })}
+      </div>
+      <p className="mt-2 text-meta text-ink-400">
+        {VISIBILITY_OPTIONS.find((option) => option.value === visibility)?.hint}
+      </p>
+    </fieldset>
   )
 }

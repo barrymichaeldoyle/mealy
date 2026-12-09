@@ -1,6 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { UserButton } from '@clerk/tanstack-react-start'
-import { Book, CalendarDays, ShoppingBasket, Users } from 'lucide-react'
+import {
+  Book,
+  CalendarDays,
+  Compass,
+  ShoppingBasket,
+  Users,
+} from 'lucide-react'
 import { cn } from '../lib/cn'
 import { Logo } from './ui/logo'
 
@@ -8,6 +14,7 @@ const TABS = [
   { to: '/recipes', label: 'Recipes', icon: Book },
   { to: '/plan', label: 'Plan', icon: CalendarDays },
   { to: '/lists', label: 'Lists', icon: ShoppingBasket },
+  { to: '/explore', label: 'Explore', icon: Compass },
 ] as const
 
 /**
@@ -37,7 +44,7 @@ export function AppNav() {
         Mealy
       </Link>
 
-      <ul className="mx-auto grid max-w-lg grid-cols-3 md:mx-0 md:mt-12 md:flex md:max-w-none md:flex-col md:gap-1">
+      <ul className="mx-auto grid max-w-lg grid-cols-4 md:mx-0 md:mt-12 md:flex md:max-w-none md:flex-col md:gap-1">
         {TABS.map(({ to, label, icon: Icon }) => (
           <li key={to} className="min-w-0 md:w-full">
             <Link to={to} className="block w-full">

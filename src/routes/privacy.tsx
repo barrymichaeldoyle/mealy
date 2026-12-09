@@ -21,7 +21,7 @@ export const Route = createFileRoute('/privacy')({
   }),
 })
 
-const UPDATED = '8 December 2026'
+const UPDATED = '9 December 2026'
 
 const EMAIL_LINK = (
   <a href={`mailto:${CONTACT_EMAIL}`} className={legalLinkClass}>
@@ -42,7 +42,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: 'What we collect',
     blocks: [
-      { text: 'We collect five things, and nothing else.' },
+      { text: 'We collect six things, and nothing else.' },
       {
         list: [
           <>
@@ -58,12 +58,21 @@ const SECTIONS: LegalSection[] = [
               What you put in the app.
             </strong>{' '}
             Your recipes, the meals you plan, your shopping lists, the name of
-            your household and the display name your household sees.
+            your household and the display name your household sees. When you
+            import a recipe from a web page, we keep the page’s address with the
+            recipe.
           </>,
           <>
             <strong className="font-medium text-ink-900">Invite links.</strong>{' '}
             When you invite someone to your household we store the link’s token,
             who created it, who accepted it and when.
+          </>,
+          <>
+            <strong className="font-medium text-ink-900">Kitchen links.</strong>{' '}
+            When you link your kitchen with another, we store which two are
+            linked, who accepted and when, and the token of the link that was
+            sent. We also store which recipes your kitchen has starred, and who
+            starred them.
           </>,
           <>
             <strong className="font-medium text-ink-900">
@@ -211,6 +220,28 @@ const SECTIONS: LegalSection[] = [
     ],
   },
   {
+    heading: 'What a linked kitchen can see',
+    blocks: [
+      {
+        text: 'Linking your kitchen with another lets each of you read the other’s recipes. A linked kitchen sees your household’s name, the display names of its members, and every recipe you have not set to “Only this kitchen”. It does not see your plans, your shopping lists, your email address or anything else. It cannot change your recipes.',
+      },
+      {
+        text: 'A linked kitchen can copy any recipe it can read. The copy is then theirs: it stays in their kitchen if you unlink, edit the original, or delete your account, with a note of which kitchen it came from. You can see how many times a recipe has been copied or starred, but not by whom.',
+      },
+      {
+        text: 'Either kitchen can unlink at any time, on the Household screen, and the other loses access straight away. Recipes are never shown to anyone outside your household and the kitchens you have linked with.',
+      },
+    ],
+  },
+  {
+    heading: 'Importing recipes',
+    blocks: [
+      {
+        text: 'When you import a recipe from a link, our servers fetch that page, not your browser. The website sees a request from our backend provider, not from you, and we send it nothing about you. We keep the recipe we read and the page’s address, and nothing else from the page.',
+      },
+    ],
+  },
+  {
     heading: 'How long we keep it',
     blocks: [
       {
@@ -225,7 +256,8 @@ const SECTIONS: LegalSection[] = [
             rather than on a request queue. Provider backups may hold a copy for
             a short period afterwards before they roll off. Content you created
             in a household you share with other people stays with that
-            household.
+            household. Your kitchen’s links and stars go with it, and copies a
+            linked kitchen made of your recipes stay with them.
           </>
         ),
       },

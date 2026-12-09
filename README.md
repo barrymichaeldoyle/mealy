@@ -318,6 +318,21 @@ If you have a deployment holding data written before households existed,
 `convex/migrations.ts` backfills it. The steps are in the comment at the
 top of that file.
 
+## Linked kitchens
+
+Two households can link so each can read and copy the other's recipes.
+Nobody joins anything: plans and shopping lists stay separate. One side
+creates a link under "Linked kitchens" on `/household`, the other opens
+it and accepts. Their recipes then show under Explore.
+
+A recipe set to "Only this kitchen" is never shown to a linked kitchen.
+A copy is an independent recipe with a "From X's kitchen" line, and it
+stays when the link goes. Stars are a private bookmark, and the author
+sees only counts, never who. The rule for who can read what is `canRead`
+in `convex/lib/sharing.ts`. The design is in
+[the sharing specification](./docs/SHARING_Specification.md). Its public
+explore feed is not built yet.
+
 ## Importing recipes
 
 Paste a recipe page's link at the top of the new-recipe form and Mealy fills

@@ -30,6 +30,17 @@ export const slotValidator = v.union(
   v.literal('dinner'),
 )
 
+/**
+ * Who can read a recipe. `household` is its own kitchen only, `linked` adds
+ * every kitchen linked to it. A recipe with no value is `linked`, the
+ * default, so rows written before sharing existed need no backfill. See
+ * docs/SHARING_Specification.md §3.
+ */
+export const visibilityValidator = v.union(
+  v.literal('household'),
+  v.literal('linked'),
+)
+
 export const ingredientValidator = v.object({
   name: v.string(),
   quantity: v.optional(v.number()),
@@ -119,7 +130,27 @@ export default defineSchema({
     steps: v.array(v.string()),
     /** The page a recipe was imported from, shown as a link under the title. */
     sourceUrl: v.optional(v.string()),
-  }).index('by_household', ['householdId']),
+    /** Absent means `linked`. See `visibilityValidator`. */
+    visibility: v.optional(visibilityValidator),
+    /**
+     * Where a copy came from, as it read when it was copied. The name is a
+     * snapshot on purpose, so a rename does not rewrite history. One hop:
+     * a copy of a copy names the kitchen it was copied from, not the first.
+     */
+    copiedFrom: v.optional(
+      v.object({
+        recipeId: v.id('recipes'),
+        householdId: v.id('households'),
+        householdName: v.string(),
+        copiedAt: v.number(),
+      }),
+    ),
+    /** How many kitchens have starred it, and copied it. Absent means 0. */
+    starCount: v.optional(v.number()),
+    copyCount: v.optional(v.number()),
+  })
+    .index('by_household', ['householdId'])
+    .index('by_household_and_source', ['householdId', 'copiedFrom.recipeId']),
 
   plannedMeals: defineTable({
     householdId: v.id('households'),
@@ -219,4 +250,48 @@ export default defineSchema({
   })
     .index('by_household', ['householdId'])
     .index('by_list', ['listId']),
+
+  /**
+   * Two kitchens that can read each other's linked recipes. One row per
+   * pair, with the ids sorted so a pair can only be written once.
+   */
+  householdLinks: defineTable({
+    householdA: v.id('households'),
+    householdB: v.id('households'),
+    createdAt: v.number(),
+    createdBy: v.string(), // Clerk subject who accepted
+  })
+    .index('by_a', ['householdA'])
+    .index('by_b', ['householdB'])
+    .index('by_pair', ['householdA', 'householdB']),
+
+  /**
+   * An invite to link kitchens. Single use, a week long, one live per
+   * household. Its own table rather than a kind on householdInvites, to
+   * keep this away from the join flow that moves and deletes data.
+   */
+  householdLinkInvites: defineTable({
+    householdId: v.id('households'),
+    token: v.string(),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    acceptedBy: v.optional(v.string()),
+    acceptedByHouseholdId: v.optional(v.id('households')),
+    acceptedAt: v.optional(v.number()),
+  })
+    .index('by_token', ['token'])
+    .index('by_household', ['householdId'])
+    .index('by_creator', ['createdBy']),
+
+  /** A kitchen's bookmark on a recipe it can read but has not copied. */
+  recipeStars: defineTable({
+    recipeId: v.id('recipes'),
+    householdId: v.id('households'), // the kitchen that starred it
+    userId: v.string(), // which member, for the record
+    createdAt: v.number(),
+  })
+    .index('by_household', ['householdId'])
+    .index('by_recipe', ['recipeId'])
+    .index('by_household_and_recipe', ['householdId', 'recipeId']),
 })

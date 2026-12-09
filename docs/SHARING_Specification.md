@@ -376,6 +376,10 @@ Added to `convex/recipes.ts`:
 - `setVisibility` mutation, with the public cap and `publishedAt`.
 - `copy` mutation, returning the new recipe id.
 - `copyAndPlan` mutation, for the shared-recipe "Add to plan" path.
+  As built, this is `copy` with `reuse: true` instead: it returns the
+  copy you already have, or makes one, and the screen then opens
+  `/plan?add=<id>` so you pick the day the same way as for your own
+  recipes.
 - `star` and `unstar` mutations.
 
 Added to `convex/lib/sharing.ts` (new):
@@ -519,6 +523,14 @@ the same as any deleted source.
 
 ## 15. Migration
 
+As built, there is no migration. `visibility`, `starCount` and
+`copyCount` stay optional for good, and the code reads a missing
+`visibility` as `linked` and a missing count as 0 (`visibilityOf` and
+`bumpCount` in `convex/lib/sharing.ts`). That gives the same behaviour
+as the backfill below without the three pushes, and every deploy stays
+compatible with the frontend already live. The original plan is kept
+here for the record.
+
 Existing recipes have no `visibility`, `starCount` or `copyCount`, and
 all three are required fields. Add a backfill to
 `convex/migrations.ts` alongside `backfillHouseholds`, following the
@@ -541,21 +553,25 @@ Each phase is shippable on its own and leaves the app coherent.
 
 ### Phase 1: linked kitchens and copying
 
+Built on 9 December 2026, with phase 2. The two-account flow below is
+`tests/e2e/sharing.spec.ts`.
+
 The whole reason for the feature. Everything else is optional next to
 it.
 
-- [ ] Schema: `visibility`, `copiedFrom`, counts, `householdLinks`,
-      `householdLinkInvites`, plus the migration.
-- [ ] `convex/lib/sharing.ts` with `canRead`, `linkedHouseholdIds` and
+- [x] Schema: `visibility`, `copiedFrom`, counts, `householdLinks`,
+      `householdLinkInvites`. No migration, see §15.
+- [x] `convex/lib/sharing.ts` with `canRead`, `linkedHouseholdIds` and
       `pairKey`, with unit tests.
-- [ ] `convex/links.ts`: invite, preview, accept, unlink, list.
-- [ ] `recipes.copy`, `recipes.copyAndPlan`, `recipes.setVisibility`.
-- [ ] `/link/$token`, the "Linked kitchens" card on `/household`.
-- [ ] `recipe-view.tsx` extracted, `/explore` and
+- [x] `convex/links.ts`: invite, preview, accept, unlink, list.
+- [x] `recipes.copy` (with `reuse` in place of `copyAndPlan`, see §9),
+      `recipes.setVisibility`.
+- [x] `/link/$token`, the "Linked kitchens" card on `/household`.
+- [x] `recipe-view.tsx` extracted, `/explore` and
       `/explore/kitchens/$id`, `/explore/recipes/$id`.
-- [ ] Fourth nav tab.
-- [ ] Attribution line and visibility control on your own recipes.
-- [ ] Deletion and export updated for the new tables.
+- [x] Fourth nav tab.
+- [x] Attribution line and visibility control on your own recipes.
+- [x] Deletion and export updated for the new tables.
 
 Done when: two accounts in separate households can swap a link, see each
 other's recipes, copy one, plan the copy, see where it came from, unlink,
@@ -563,13 +579,16 @@ and keep the copy with its attribution intact as plain text.
 
 ### Phase 2: stars
 
-- [ ] `recipeStars`, `star` and `unstar`, count bumps.
-- [ ] "Starred" section on `/explore`, filtered by readability.
+- [x] `recipeStars`, `star` and `unstar`, count bumps.
+- [x] "Starred" section on `/explore`, filtered by readability.
 
 Done when: a starred recipe from a linked kitchen appears in the saved
 list, and quietly leaves it when the link is removed.
 
 ### Phase 3: public explore
+
+Not built. It needs the privacy policy and terms changes in §14 agreed
+first.
 
 - [ ] Publish flow with the confirm sheet and the 100 recipe cap.
 - [ ] Public feed with pagination, sorting and title search.

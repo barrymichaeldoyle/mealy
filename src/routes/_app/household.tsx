@@ -23,6 +23,7 @@ import { UnitSystemCard } from '../../components/unit-picker'
 import { CatalogueCard, ShopsCard } from '../../components/shops-manager'
 import { AssistantsCard } from '../../components/assistants-card'
 import { AppearanceCard } from '../../components/appearance-card'
+import { LinkedKitchensCard } from '../../components/linked-kitchens-card'
 import {
   useCreateInvite,
   useDisplayName,
@@ -72,6 +73,7 @@ function HouseholdScreen() {
               expiresAt={household.inviteExpiresAt}
               householdName={household.household.name}
             />
+            <LinkedKitchensCard />
             <AssistantsCard />
             <AppearanceCard />
             {household.members.length > 1 && <LeaveCard />}

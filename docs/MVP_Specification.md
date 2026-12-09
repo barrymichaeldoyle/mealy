@@ -375,6 +375,9 @@ contrast (don't rely on green alone for state), keyboard navigable.
 
 **Milestone 2: sharing between households**
 
+Linking and copying (phase 1) and stars (phase 2) are done. The public
+explore feed (phase 3) is not.
+
 - Link two households so each can read the other's recipes, without
   sharing a plan or a shopping list.
 - Copy a recipe you can read into your own book, with a line saying

@@ -17,6 +17,12 @@ import {
   unitsForSystems,
 } from './lib/units'
 import { seedCategories } from './lib/seed'
+import {
+  discardSharing,
+  linksOf,
+  removeRecipeStars,
+  visibilityOf,
+} from './lib/sharing'
 import { householdQuery } from './lib/functions'
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -441,12 +447,17 @@ async function discardHousehold(
     'groceryItems',
   ] as const
 
+  // Before the recipes go, so the stars on them are found and counted.
+  await discardSharing(ctx, householdId)
   for (const table of tables) {
     const rows = await ctx.db
       .query(table)
       .withIndex('by_household', (q) => q.eq('householdId', householdId))
       .collect()
     for (const row of rows) {
+      if (table === 'recipes') {
+        await removeRecipeStars(ctx, row._id as Id<'recipes'>)
+      }
       await ctx.db.delete(row._id)
     }
   }
@@ -627,6 +638,13 @@ export const deleteAccount = internalMutation({
     for (const row of created) {
       await ctx.db.delete(row._id)
     }
+    const createdLinks = await ctx.db
+      .query('householdLinkInvites')
+      .withIndex('by_creator', (q) => q.eq('createdBy', args.userId))
+      .collect()
+    for (const row of createdLinks) {
+      await ctx.db.delete(row._id)
+    }
 
     const memberships = await ctx.db
       .query('householdMembers')
@@ -791,7 +809,21 @@ export const exportData = query({
         tags: recipe.tags,
         ingredients: recipe.ingredients,
         steps: recipe.steps,
+        sourceUrl: recipe.sourceUrl ?? null,
+        visibility: visibilityOf(recipe),
+        copiedFrom: recipe.copiedFrom
+          ? {
+              kitchen: recipe.copiedFrom.householdName,
+              copiedAt: recipe.copiedFrom.copiedAt,
+            }
+          : null,
       })),
+      linkedKitchens: await Promise.all(
+        (await linksOf(ctx, householdId)).map(
+          async (link) =>
+            (await ctx.db.get(link.householdId))?.name ?? 'A kitchen',
+        ),
+      ),
       plannedMeals: meals.map((meal) => ({
         date: meal.date,
         slot: meal.slot,

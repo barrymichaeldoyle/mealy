@@ -18,11 +18,15 @@ import { Route as AppHouseholdRouteImport } from './routes/_app/household'
 import { Route as AppPlanRouteImport } from './routes/_app/plan'
 import { Route as SignInSplatRouteImport } from './routes/sign-in.$'
 import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
+import { Route as AppExploreIndexRouteImport } from './routes/_app/explore/index'
 import { Route as AppJoinTokenRouteImport } from './routes/_app/join.$token'
+import { Route as AppLinkTokenRouteImport } from './routes/_app/link.$token'
 import { Route as AppListsIndexRouteImport } from './routes/_app/lists/index'
 import { Route as AppListsIdRouteImport } from './routes/_app/lists/$id'
 import { Route as AppRecipesIndexRouteImport } from './routes/_app/recipes/index'
 import { Route as AppRecipesNewRouteImport } from './routes/_app/recipes/new'
+import { Route as AppExploreKitchensIdRouteImport } from './routes/_app/explore/kitchens/$id'
+import { Route as AppExploreRecipesIdRouteImport } from './routes/_app/explore/recipes/$id'
 import { Route as AppRecipesIdIndexRouteImport } from './routes/_app/recipes/$id.index'
 import { Route as AppRecipesIdEditRouteImport } from './routes/_app/recipes/$id.edit'
 
@@ -70,9 +74,19 @@ const SignUpSplatRoute = SignUpSplatRouteImport.update({
   path: '/sign-up/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppExploreIndexRoute = AppExploreIndexRouteImport.update({
+  id: '/explore/',
+  path: '/explore/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppJoinTokenRoute = AppJoinTokenRouteImport.update({
   id: '/join/$token',
   path: '/join/$token',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLinkTokenRoute = AppLinkTokenRouteImport.update({
+  id: '/link/$token',
+  path: '/link/$token',
   getParentRoute: () => AppRoute,
 } as any)
 const AppListsIndexRoute = AppListsIndexRouteImport.update({
@@ -93,6 +107,16 @@ const AppRecipesIndexRoute = AppRecipesIndexRouteImport.update({
 const AppRecipesNewRoute = AppRecipesNewRouteImport.update({
   id: '/recipes/new',
   path: '/recipes/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExploreKitchensIdRoute = AppExploreKitchensIdRouteImport.update({
+  id: '/explore/kitchens/$id',
+  path: '/explore/kitchens/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExploreRecipesIdRoute = AppExploreRecipesIdRouteImport.update({
+  id: '/explore/recipes/$id',
+  path: '/explore/recipes/$id',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRecipesIdIndexRoute = AppRecipesIdIndexRouteImport.update({
@@ -116,10 +140,14 @@ export interface FileRoutesByFullPath {
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/join/$token': typeof AppJoinTokenRoute
+  '/link/$token': typeof AppLinkTokenRoute
   '/lists/$id': typeof AppListsIdRoute
   '/recipes/new': typeof AppRecipesNewRoute
+  '/explore/': typeof AppExploreIndexRoute
   '/lists/': typeof AppListsIndexRoute
   '/recipes/': typeof AppRecipesIndexRoute
+  '/explore/kitchens/$id': typeof AppExploreKitchensIdRoute
+  '/explore/recipes/$id': typeof AppExploreRecipesIdRoute
   '/recipes/$id/edit': typeof AppRecipesIdEditRoute
   '/recipes/$id/': typeof AppRecipesIdIndexRoute
 }
@@ -133,10 +161,14 @@ export interface FileRoutesByTo {
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/join/$token': typeof AppJoinTokenRoute
+  '/link/$token': typeof AppLinkTokenRoute
   '/lists/$id': typeof AppListsIdRoute
   '/recipes/new': typeof AppRecipesNewRoute
+  '/explore': typeof AppExploreIndexRoute
   '/lists': typeof AppListsIndexRoute
   '/recipes': typeof AppRecipesIndexRoute
+  '/explore/kitchens/$id': typeof AppExploreKitchensIdRoute
+  '/explore/recipes/$id': typeof AppExploreRecipesIdRoute
   '/recipes/$id/edit': typeof AppRecipesIdEditRoute
   '/recipes/$id': typeof AppRecipesIdIndexRoute
 }
@@ -152,10 +184,14 @@ export interface FileRoutesById {
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/_app/join/$token': typeof AppJoinTokenRoute
+  '/_app/link/$token': typeof AppLinkTokenRoute
   '/_app/lists/$id': typeof AppListsIdRoute
   '/_app/recipes/new': typeof AppRecipesNewRoute
+  '/_app/explore/': typeof AppExploreIndexRoute
   '/_app/lists/': typeof AppListsIndexRoute
   '/_app/recipes/': typeof AppRecipesIndexRoute
+  '/_app/explore/kitchens/$id': typeof AppExploreKitchensIdRoute
+  '/_app/explore/recipes/$id': typeof AppExploreRecipesIdRoute
   '/_app/recipes/$id/edit': typeof AppRecipesIdEditRoute
   '/_app/recipes/$id/': typeof AppRecipesIdIndexRoute
 }
@@ -171,10 +207,14 @@ export interface FileRouteTypes {
     | '/sign-in/$'
     | '/sign-up/$'
     | '/join/$token'
+    | '/link/$token'
     | '/lists/$id'
     | '/recipes/new'
+    | '/explore/'
     | '/lists/'
     | '/recipes/'
+    | '/explore/kitchens/$id'
+    | '/explore/recipes/$id'
     | '/recipes/$id/edit'
     | '/recipes/$id/'
   fileRoutesByTo: FileRoutesByTo
@@ -188,10 +228,14 @@ export interface FileRouteTypes {
     | '/sign-in/$'
     | '/sign-up/$'
     | '/join/$token'
+    | '/link/$token'
     | '/lists/$id'
     | '/recipes/new'
+    | '/explore'
     | '/lists'
     | '/recipes'
+    | '/explore/kitchens/$id'
+    | '/explore/recipes/$id'
     | '/recipes/$id/edit'
     | '/recipes/$id'
   id:
@@ -206,10 +250,14 @@ export interface FileRouteTypes {
     | '/sign-in/$'
     | '/sign-up/$'
     | '/_app/join/$token'
+    | '/_app/link/$token'
     | '/_app/lists/$id'
     | '/_app/recipes/new'
+    | '/_app/explore/'
     | '/_app/lists/'
     | '/_app/recipes/'
+    | '/_app/explore/kitchens/$id'
+    | '/_app/explore/recipes/$id'
     | '/_app/recipes/$id/edit'
     | '/_app/recipes/$id/'
   fileRoutesById: FileRoutesById
@@ -289,11 +337,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignUpSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/explore/': {
+      id: '/_app/explore/'
+      path: '/explore'
+      fullPath: '/explore/'
+      preLoaderRoute: typeof AppExploreIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/join/$token': {
       id: '/_app/join/$token'
       path: '/join/$token'
       fullPath: '/join/$token'
       preLoaderRoute: typeof AppJoinTokenRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/link/$token': {
+      id: '/_app/link/$token'
+      path: '/link/$token'
+      fullPath: '/link/$token'
+      preLoaderRoute: typeof AppLinkTokenRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/lists/': {
@@ -324,6 +386,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRecipesNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/explore/kitchens/$id': {
+      id: '/_app/explore/kitchens/$id'
+      path: '/explore/kitchens/$id'
+      fullPath: '/explore/kitchens/$id'
+      preLoaderRoute: typeof AppExploreKitchensIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/explore/recipes/$id': {
+      id: '/_app/explore/recipes/$id'
+      path: '/explore/recipes/$id'
+      fullPath: '/explore/recipes/$id'
+      preLoaderRoute: typeof AppExploreRecipesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/recipes/$id/': {
       id: '/_app/recipes/$id/'
       path: '/recipes/$id'
@@ -345,10 +421,14 @@ interface AppRouteChildren {
   AppHouseholdRoute: typeof AppHouseholdRoute
   AppPlanRoute: typeof AppPlanRoute
   AppJoinTokenRoute: typeof AppJoinTokenRoute
+  AppLinkTokenRoute: typeof AppLinkTokenRoute
   AppListsIdRoute: typeof AppListsIdRoute
   AppRecipesNewRoute: typeof AppRecipesNewRoute
+  AppExploreIndexRoute: typeof AppExploreIndexRoute
   AppListsIndexRoute: typeof AppListsIndexRoute
   AppRecipesIndexRoute: typeof AppRecipesIndexRoute
+  AppExploreKitchensIdRoute: typeof AppExploreKitchensIdRoute
+  AppExploreRecipesIdRoute: typeof AppExploreRecipesIdRoute
   AppRecipesIdEditRoute: typeof AppRecipesIdEditRoute
   AppRecipesIdIndexRoute: typeof AppRecipesIdIndexRoute
 }
@@ -357,10 +437,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppHouseholdRoute: AppHouseholdRoute,
   AppPlanRoute: AppPlanRoute,
   AppJoinTokenRoute: AppJoinTokenRoute,
+  AppLinkTokenRoute: AppLinkTokenRoute,
   AppListsIdRoute: AppListsIdRoute,
   AppRecipesNewRoute: AppRecipesNewRoute,
+  AppExploreIndexRoute: AppExploreIndexRoute,
   AppListsIndexRoute: AppListsIndexRoute,
   AppRecipesIndexRoute: AppRecipesIndexRoute,
+  AppExploreKitchensIdRoute: AppExploreKitchensIdRoute,
+  AppExploreRecipesIdRoute: AppExploreRecipesIdRoute,
   AppRecipesIdEditRoute: AppRecipesIdEditRoute,
   AppRecipesIdIndexRoute: AppRecipesIdIndexRoute,
 }

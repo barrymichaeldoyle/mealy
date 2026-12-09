@@ -187,8 +187,12 @@ describe('exportData', () => {
         tags: ['bake'],
         ingredients: [{ name: 'mince', quantity: 500, unit: 'g' }],
         steps: ['Brown the mince.'],
+        sourceUrl: null,
+        visibility: 'linked',
+        copiedFrom: null,
       },
     ])
+    expect(data?.linkedKitchens).toEqual([])
     expect(data?.plannedMeals).toEqual([
       { date: '2026-08-18', slot: 'dinner', servings: 4, recipe: 'Bobotie' },
     ])
